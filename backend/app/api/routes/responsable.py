@@ -1,13 +1,14 @@
 """Vista de consulta del Responsable: pedidos, clientes y pagos de su equipo."""
 
 import uuid
+from collections import defaultdict
 from datetime import date
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 from typing import cast
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import extract, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import OperativeAuthDep, SessionDep, TenantDep
@@ -1305,6 +1306,39 @@ def resumen_equipo(
                 "comision_usuario_referencial": str(comision) if comision is not None else None,
             }
         )
+    avance_por_pedido: dict[uuid.UUID, list[tuple[uuid.UUID | None, str | None, Decimal]]] = (
+        defaultdict(list)
+    )
+    for pedido_id, usuario_id, codigo, total in session.execute(
+        select(
+            PedidoGerencia.id,
+            Expediente.usuario_id,
+            Miembro.codigo,
+            func.coalesce(func.sum(Expediente.importe_total), 0),
+        )
+        .join(Expediente, Expediente.pedido_gerencia_id == PedidoGerencia.id)
+        .outerjoin(
+            Miembro,
+            (Miembro.id == Expediente.usuario_id) & (Miembro.tenant_id == tenant_id),
+        )
+        .where(
+            PedidoGerencia.tenant_id == tenant_id,
+            PedidoGerencia.responsable_id == auth.miembro_id,
+            Expediente.tenant_id == tenant_id,
+            Expediente.receptor_id == PedidoGerencia.cliente_id,
+            Expediente.moneda == PedidoGerencia.moneda,
+            extract("year", Expediente.fecha_emision)
+            == extract("year", PedidoGerencia.periodo_mes),
+            extract("month", Expediente.fecha_emision)
+            == extract("month", PedidoGerencia.periodo_mes),
+            Expediente.deleted_at.is_(None),
+            expediente_tiene_documentos_activos(),
+        )
+        .group_by(PedidoGerencia.id, Expediente.usuario_id, Miembro.codigo)
+        .order_by(Miembro.codigo, Expediente.usuario_id)
+    ):
+        avance_por_pedido[pedido_id].append((usuario_id, codigo, Decimal(total)))
+
     pedidos = []
     for pedido in session.scalars(
         select(PedidoGerencia)
@@ -1326,6 +1360,8 @@ def resumen_equipo(
             )
         )
         asignado = sum((Decimal(a.monto_asignado) for a in asignaciones), Decimal("0"))
+        avance_usuarios = avance_por_pedido[pedido.id]
+        ejecutado = sum((total for _, _, total in avance_usuarios), Decimal("0"))
         pedidos.append(
             {
                 "id": str(pedido.id),
@@ -1336,6 +1372,16 @@ def resumen_equipo(
                 "monto_solicitado": str(pedido.monto_solicitado),
                 "monto_asignado": str(asignado),
                 "pendiente_distribuir": str(Decimal(pedido.monto_solicitado) - asignado),
+                "monto_ejecutado": str(ejecutado),
+                "saldo_por_ejecutar": str(Decimal(pedido.monto_solicitado) - ejecutado),
+                "avance_usuarios": [
+                    {
+                        "usuario_id": str(usuario_id) if usuario_id is not None else None,
+                        "codigo": codigo,
+                        "monto": str(total),
+                    }
+                    for usuario_id, codigo, total in avance_usuarios
+                ],
                 "estado": pedido.estado,
                 "asignaciones": [
                     {

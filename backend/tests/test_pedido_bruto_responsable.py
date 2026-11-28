@@ -1,11 +1,13 @@
 from datetime import date
+from decimal import Decimal
+from uuid import UUID
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.models import Empresa, Miembro
+from app.models import Empresa, Expediente, Miembro
 from app.security import ContextoAcceso
-from tests.conftest import AuthPrueba
+from tests.conftest import AuthPrueba, completar_facturas_de_prueba
 
 
 def test_gerencia_entrega_bruto_y_responsable_distribuye(
@@ -100,3 +102,37 @@ def test_gerencia_entrega_bruto_y_responsable_distribuye(
     resumen = client.get("/api/v1/responsable/resumen")
     assert resumen.json()["pedidos"][0]["monto_asignado"] == "900.00"
     assert resumen.json()["pedidos"][0]["pendiente_distribuir"] == "600.00"
+
+    for numero, fecha, moneda, importe, vinculado in (
+        ("000001", date(2026, 10, 1), "PEN", "400.25", True),
+        ("000002", date(2026, 10, 31), "PEN", "250.50", True),
+        ("000003", date(2026, 11, 1), "PEN", "100.00", True),
+        ("000004", date(2026, 10, 10), "USD", "100.00", True),
+        ("000005", date(2026, 10, 10), "PEN", "100.00", False),
+    ):
+        session.add(
+            Expediente(
+                tenant_id=tenant_id,
+                receptor_id=cliente.id,
+                emisor_id=cliente.id,
+                tipo_comprobante="FACT",
+                serie="F001",
+                correlativo=numero,
+                fecha_emision=fecha,
+                moneda=moneda,
+                importe_total=Decimal(importe),
+                usuario_id=propio.id,
+                pedido_gerencia_id=UUID(pedido_id) if vinculado else None,
+            )
+        )
+    completar_facturas_de_prueba(session)
+
+    resumen = client.get("/api/v1/responsable/resumen")
+    assert resumen.status_code == 200, resumen.text
+    avance = resumen.json()["pedidos"][0]
+    assert avance["monto_ejecutado"] == "650.75"
+    assert avance["saldo_por_ejecutar"] == "849.25"
+    assert avance["pendiente_distribuir"] == "600.00"
+    assert avance["avance_usuarios"] == [
+        {"usuario_id": str(propio.id), "codigo": propio.codigo, "monto": "650.75"}
+    ]

@@ -15,7 +15,13 @@ interface UsuarioResponsable {
 interface Equipo {
   usuarios: { id: string; codigo: string; nombre: string }[];
   clientes: { usuario_id: string; receptor_id: string; ruc: string; razon_social: string; moneda: string; expedientes: number; produccion: string; agente_retencion: boolean; porcentaje_usuario: string | null; comision_usuario_referencial: string | null }[];
-  pedidos: { id: string; cliente: string; ruc: string; periodo: string; moneda: string; monto_solicitado: string; monto_asignado: string; pendiente_distribuir: string; estado: string; asignaciones: { usuario_id: string; monto: string }[] }[];
+  pedidos: {
+    id: string; cliente: string; ruc: string; periodo: string; moneda: string;
+    monto_solicitado: string; monto_asignado: string; pendiente_distribuir: string;
+    monto_ejecutado: string; saldo_por_ejecutar: string; estado: string;
+    asignaciones: { usuario_id: string; monto: string }[];
+    avance_usuarios: { usuario_id: string | null; codigo: string | null; monto: string }[];
+  }[];
   pagos: { id: string; porcentaje: string; usuario_id: string; periodo_desde: string; periodo_hasta: string; moneda: string; produccion: string; bruto: string; adelantos: string; saldo: string; estado: string }[];
 }
 interface SaldoPendiente { id: string; periodo_mes: string; moneda: string; monto: string; detalle: string }
@@ -50,6 +56,10 @@ interface CobrosEquipo {
 type Pestana = "USUARIOS" | "PEDIDOS" | "COBROS" | "PAGOS";
 type SubpestanaCobro = "PROVEEDORES" | "CLIENTES" | "USUARIOS";
 
+const formatoMesPedido = new Intl.DateTimeFormat("es-PE", {
+  month: "long", year: "numeric", timeZone: "UTC",
+});
+
 export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?: Pestana }) {
   const pestana = inicial;
   const { datos, error, cargando, recargar } = useDatos<UsuarioResponsable[]>(
@@ -58,6 +68,7 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
   const { datos: equipo, error: errorEquipo, cargando: cargandoEquipo, recargar: recargarEquipo } =
     useDatos<Equipo>("/api/v1/responsable/resumen");
   const [moneda, setMoneda] = useState<"PEN" | "USD">("PEN");
+  const [mesPedido, setMesPedido] = useState("");
   const [usuarioDestino, setUsuarioDestino] = useState<Record<string, string>>({});
   const [montos, setMontos] = useState<Record<string, string>>({});
   const [mensaje, setMensaje] = useState("");
@@ -244,7 +255,11 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
   };
   const nombreUsuario = (id: string) =>
     equipo?.usuarios.find((u) => u.id === id)?.codigo ?? "Usuario";
-  const pedidos = (equipo?.pedidos ?? []).filter((p) => p.moneda === moneda);
+  const pedidosMoneda = (equipo?.pedidos ?? []).filter((p) => p.moneda === moneda);
+  const mesesPedido = [...new Set(pedidosMoneda.map((p) => p.periodo.slice(0, 7)))];
+  const mesVisible = mesesPedido.includes(mesPedido) ? mesPedido : (mesesPedido[0] ?? "");
+  const pedidos = pedidosMoneda.filter((p) => p.periodo.startsWith(mesVisible));
+  const pedidosVigentes = pedidos.filter((p) => p.estado !== "CANCELADO");
   const pagos = (equipo?.pagos ?? []).filter((p) => p.moneda === moneda);
   const sumar = (valores: string[]) => valores.reduce((a, n) => a + Number(n), 0);
   return (
@@ -260,6 +275,15 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
         {pestana !== "USUARIOS" && <label>Moneda{" "}
           <select value={moneda} onChange={(e) => { setMoneda(e.target.value as "PEN" | "USD"); setCotizacion(null); }}>
             <option value="PEN">Soles</option><option value="USD">Dólares</option>
+          </select>
+        </label>}
+        {pestana === "PEDIDOS" && mesesPedido.length > 0 && <label>Mes del pedido{" "}
+          <select value={mesVisible} onChange={(e) => setMesPedido(e.target.value)}>
+            {mesesPedido.map((mes) => (
+              <option key={mes} value={mes}>
+                {formatoMesPedido.format(new Date(mes + "-01T00:00:00Z"))}
+              </option>
+            ))}
           </select>
         </label>}
       </div>
@@ -329,21 +353,41 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
       </table>}
       {pestana === "PEDIDOS" && <>
         <h3>Presupuestos brutos recibidos de Gerencia</h3>
-        <p>Total solicitado: <strong>{formatearMonto(moneda, sumar(pedidos.map((p) => p.monto_solicitado)))}</strong></p>
-        <p className="tenue">Gerencia indica el cliente y el presupuesto. Tú decides qué Usuario atenderá el pedido y cuánto se le asigna, sin superar el total recibido.</p>
+        {pedidos.length > 0 && <div className="tarjetas" aria-label="Resumen mensual">
+          <div className="tarjeta">
+            <span>Pedido de Gerencia</span>
+            <strong className="cifra">{formatearMonto(moneda, sumar(pedidosVigentes.map((p) => p.monto_solicitado)))}</strong>
+          </div>
+          <div className="tarjeta">
+            <span>Acumulado del mes</span>
+            <strong className="cifra">{formatearMonto(moneda, sumar(pedidosVigentes.map((p) => p.monto_ejecutado)))}</strong>
+          </div>
+          <div className="tarjeta">
+            <span>Saldo por ejecutar</span>
+            <strong className="cifra">{formatearMonto(moneda, sumar(pedidosVigentes.map((p) => p.saldo_por_ejecutar)))}</strong>
+          </div>
+        </div>}
         {mensaje && <p role="status">{mensaje}</p>}
-        <table>
-          <thead><tr><th>Cliente</th><th>Mes</th><th>Presupuesto bruto</th><th>Distribuido</th><th>Disponible</th><th>Estado</th></tr></thead>
+        {pedidos.length > 0 && <div style={{ overflowX: "auto" }}><table>
+          <thead><tr><th>Destinatario</th><th>Presupuesto bruto</th><th>Acumulado</th><th>Saldo por ejecutar</th><th>Distribuido</th><th>Por distribuir</th><th>Estado</th></tr></thead>
           <tbody>{pedidos.map((p) => (
-            <tr key={p.id}><td>{p.ruc} · {p.cliente}</td><td>{p.periodo}</td>
-              <td>{formatearMonto(moneda, p.monto_solicitado)}</td>
-              <td>{formatearMonto(moneda, p.monto_asignado)}</td>
-              <td>{formatearMonto(moneda, p.pendiente_distribuir)}</td><td>{p.estado}</td></tr>
+            <tr key={p.id}><td>{p.ruc} · {p.cliente}</td>
+              <td className="num">{formatearMonto(moneda, p.monto_solicitado)}</td>
+              <td className="num">{formatearMonto(moneda, p.monto_ejecutado)}</td>
+              <td className="num">{formatearMonto(moneda, p.saldo_por_ejecutar)}</td>
+              <td className="num">{formatearMonto(moneda, p.monto_asignado)}</td>
+              <td className="num">{formatearMonto(moneda, p.pendiente_distribuir)}</td><td>{p.estado}</td></tr>
           ))}</tbody>
-        </table>
-        {pedidos.map((p) => (
-          <section key={p.id} className="panel-configuracion">
-            <h3>Distribuir presupuesto: {p.cliente} ({p.periodo})</h3>
+        </table></div>}
+        {pedidos.map((p) => {
+          const montoAsignado = new Map<string, number>();
+          for (const a of p.asignaciones) {
+            montoAsignado.set(a.usuario_id, (montoAsignado.get(a.usuario_id) ?? 0) + Number(a.monto));
+          }
+          const avance = new Map(p.avance_usuarios.map((a) => [a.usuario_id, a]));
+          const usuarios = new Set([...montoAsignado.keys(), ...avance.keys()]);
+          return <section key={p.id} className="panel-configuracion">
+            <h3>{p.cliente} · {p.ruc}</h3>
             <div className="filtros">
               <label>Usuario de mi equipo
                 <select value={usuarioDestino[p.id] ?? ""} onChange={(e) => setUsuarioDestino((prev) => ({ ...prev, [p.id]: e.target.value }))}>
@@ -357,13 +401,19 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
               <button type="button" disabled={guardando || p.estado !== "ACTIVO" || !usuarioDestino[p.id] || !montos[p.id]}
                 onClick={() => void distribuir(p.id)}>Asignar / actualizar</button>
             </div>
-            <table><thead><tr><th>Usuario asignado</th><th>Monto</th></tr></thead>
-              <tbody>{p.asignaciones.map((a) => (
-                <tr key={a.usuario_id}><td>{nombreUsuario(a.usuario_id)}</td><td>{formatearMonto(moneda, a.monto)}</td></tr>
-              ))}</tbody>
+            <table><thead><tr><th>Usuario</th><th className="num">Asignado</th><th className="num">Acumulado</th></tr></thead>
+              <tbody>{[...usuarios].map((id) => (
+                <tr key={id ?? "sin-usuario"}>
+                  <td>{avance.get(id)?.codigo ?? (id ? nombreUsuario(id) : "Sin Usuario")}</td>
+                  <td className="num">{formatearMonto(moneda, id ? (montoAsignado.get(id) ?? 0) : 0)}</td>
+                  <td className="num">{formatearMonto(moneda, avance.get(id)?.monto ?? 0)}</td>
+                </tr>
+              ))}
+              {usuarios.size === 0 && <tr><td colSpan={3}>Sin asignaciones ni avance registrado.</td></tr>}
+              </tbody>
             </table>
-          </section>
-        ))}
+          </section>;
+        })}
         {pedidos.length === 0 && <p>Gerencia aún no te ha asignado pedidos brutos en esta moneda.</p>}
       </>}
       {pestana === "COBROS" && <>
