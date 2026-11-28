@@ -18,9 +18,13 @@ interface Equipo {
   pedidos: {
     id: string; cliente: string; ruc: string; periodo: string; moneda: string;
     monto_solicitado: string; monto_asignado: string; pendiente_distribuir: string;
-    monto_ejecutado: string; saldo_por_ejecutar: string; estado: string;
+    monto_ejecutado: string; monto_tipo_a: string; monto_tipo_b: string;
+    saldo_por_ejecutar: string; estado: string;
     asignaciones: { usuario_id: string; monto: string }[];
-    avance_usuarios: { usuario_id: string | null; codigo: string | null; monto: string }[];
+    avance_usuarios: {
+      usuario_id: string | null; codigo: string | null; monto: string;
+      monto_tipo_a: string; monto_tipo_b: string;
+    }[];
   }[];
   pagos: { id: string; porcentaje: string; usuario_id: string; periodo_desde: string; periodo_hasta: string; moneda: string; produccion: string; bruto: string; adelantos: string; saldo: string; estado: string }[];
 }
@@ -262,6 +266,10 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
   const pedidosVigentes = pedidos.filter((p) => p.estado !== "CANCELADO");
   const pagos = (equipo?.pagos ?? []).filter((p) => p.moneda === moneda);
   const sumar = (valores: string[]) => valores.reduce((a, n) => a + Number(n), 0);
+  const acumuladoMes = sumar(pedidosVigentes.map((p) => p.monto_ejecutado));
+  const acumuladoTipoA = sumar(pedidosVigentes.map((p) => p.monto_tipo_a));
+  const acumuladoTipoB = sumar(pedidosVigentes.map((p) => p.monto_tipo_b));
+  const acumuladoSinTipo = Math.round((acumuladoMes - acumuladoTipoA - acumuladoTipoB) * 100) / 100;
   return (
     <>
       <h2>Mi equipo — Responsable</h2>
@@ -360,7 +368,12 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
           </div>
           <div className="tarjeta">
             <span>Acumulado del mes</span>
-            <strong className="cifra">{formatearMonto(moneda, sumar(pedidosVigentes.map((p) => p.monto_ejecutado)))}</strong>
+            <strong className="cifra">{formatearMonto(moneda, acumuladoMes)}</strong>
+            <span>Tipo A <strong>{formatearMonto(moneda, acumuladoTipoA)}</strong></span>
+            <span>Tipo B <strong>{formatearMonto(moneda, acumuladoTipoB)}</strong></span>
+            {acumuladoSinTipo !== 0 && (
+              <span>Sin clasificación <strong>{formatearMonto(moneda, acumuladoSinTipo)}</strong></span>
+            )}
           </div>
           <div className="tarjeta">
             <span>Saldo por ejecutar</span>
@@ -369,11 +382,13 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
         </div>}
         {mensaje && <p role="status">{mensaje}</p>}
         {pedidos.length > 0 && <div style={{ overflowX: "auto" }}><table>
-          <thead><tr><th>Destinatario</th><th>Presupuesto bruto</th><th>Acumulado</th><th>Saldo por ejecutar</th><th>Distribuido</th><th>Por distribuir</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Destinatario</th><th>Presupuesto bruto</th><th>Acumulado</th><th className="num">Tipo A</th><th className="num">Tipo B</th><th>Saldo por ejecutar</th><th>Distribuido</th><th>Por distribuir</th><th>Estado</th></tr></thead>
           <tbody>{pedidos.map((p) => (
             <tr key={p.id}><td>{p.ruc} · {p.cliente}</td>
               <td className="num">{formatearMonto(moneda, p.monto_solicitado)}</td>
               <td className="num">{formatearMonto(moneda, p.monto_ejecutado)}</td>
+              <td className="num">{formatearMonto(moneda, p.monto_tipo_a)}</td>
+              <td className="num">{formatearMonto(moneda, p.monto_tipo_b)}</td>
               <td className="num">{formatearMonto(moneda, p.saldo_por_ejecutar)}</td>
               <td className="num">{formatearMonto(moneda, p.monto_asignado)}</td>
               <td className="num">{formatearMonto(moneda, p.pendiente_distribuir)}</td><td>{p.estado}</td></tr>
@@ -401,17 +416,20 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
               <button type="button" disabled={guardando || p.estado !== "ACTIVO" || !usuarioDestino[p.id] || !montos[p.id]}
                 onClick={() => void distribuir(p.id)}>Asignar / actualizar</button>
             </div>
-            <table><thead><tr><th>Usuario</th><th className="num">Asignado</th><th className="num">Acumulado</th></tr></thead>
+            <div style={{ overflowX: "auto" }}><table>
+              <thead><tr><th>Usuario</th><th className="num">Asignado</th><th className="num">Acumulado</th><th className="num">Tipo A</th><th className="num">Tipo B</th></tr></thead>
               <tbody>{[...usuarios].map((id) => (
                 <tr key={id ?? "sin-usuario"}>
                   <td>{avance.get(id)?.codigo ?? (id ? nombreUsuario(id) : "Sin Usuario")}</td>
                   <td className="num">{formatearMonto(moneda, id ? (montoAsignado.get(id) ?? 0) : 0)}</td>
                   <td className="num">{formatearMonto(moneda, avance.get(id)?.monto ?? 0)}</td>
+                  <td className="num">{formatearMonto(moneda, avance.get(id)?.monto_tipo_a ?? 0)}</td>
+                  <td className="num">{formatearMonto(moneda, avance.get(id)?.monto_tipo_b ?? 0)}</td>
                 </tr>
               ))}
-              {usuarios.size === 0 && <tr><td colSpan={3}>Sin asignaciones ni avance registrado.</td></tr>}
+              {usuarios.size === 0 && <tr><td colSpan={5}>Sin asignaciones ni avance registrado.</td></tr>}
               </tbody>
-            </table>
+            </table></div>
           </section>;
         })}
         {pedidos.length === 0 && <p>Gerencia aún no te ha asignado pedidos brutos en esta moneda.</p>}
