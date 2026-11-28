@@ -103,18 +103,31 @@ def test_gerencia_entrega_bruto_y_responsable_distribuye(
     assert resumen.json()["pedidos"][0]["monto_asignado"] == "900.00"
     assert resumen.json()["pedidos"][0]["pendiente_distribuir"] == "600.00"
 
-    for numero, fecha, moneda, importe, vinculado in (
-        ("000001", date(2026, 10, 1), "PEN", "400.25", True),
-        ("000002", date(2026, 10, 31), "PEN", "250.50", True),
-        ("000003", date(2026, 11, 1), "PEN", "100.00", True),
-        ("000004", date(2026, 10, 10), "USD", "100.00", True),
-        ("000005", date(2026, 10, 10), "PEN", "100.00", False),
+    proveedores = {
+        tipo: Empresa(
+            tenant_id=tenant_id,
+            ruc=ruc,
+            razon_social=f"Proveedor {tipo or 'sin tipo'}",
+            tipo_relacion="PROVEEDOR",
+            clasificacion_proveedor=tipo,
+        )
+        for tipo, ruc in (("A", "20599990002"), ("B", "20599990003"), (None, "20599990004"))
+    }
+    session.add_all(proveedores.values())
+    session.flush()
+    for numero, fecha, moneda, importe, vinculado, tipo in (
+        ("000001", date(2026, 10, 1), "PEN", "400.25", True, "A"),
+        ("000002", date(2026, 10, 31), "PEN", "250.50", True, "B"),
+        ("000003", date(2026, 11, 1), "PEN", "100.00", True, "A"),
+        ("000004", date(2026, 10, 10), "USD", "100.00", True, "B"),
+        ("000005", date(2026, 10, 10), "PEN", "100.00", False, "A"),
+        ("000006", date(2026, 10, 10), "PEN", "49.25", True, None),
     ):
         session.add(
             Expediente(
                 tenant_id=tenant_id,
                 receptor_id=cliente.id,
-                emisor_id=cliente.id,
+                emisor_id=proveedores[tipo].id,
                 tipo_comprobante="FACT",
                 serie="F001",
                 correlativo=numero,
@@ -130,9 +143,17 @@ def test_gerencia_entrega_bruto_y_responsable_distribuye(
     resumen = client.get("/api/v1/responsable/resumen")
     assert resumen.status_code == 200, resumen.text
     avance = resumen.json()["pedidos"][0]
-    assert avance["monto_ejecutado"] == "650.75"
-    assert avance["saldo_por_ejecutar"] == "849.25"
+    assert avance["monto_ejecutado"] == "700.00"
+    assert avance["monto_tipo_a"] == "400.25"
+    assert avance["monto_tipo_b"] == "250.50"
+    assert avance["saldo_por_ejecutar"] == "800.00"
     assert avance["pendiente_distribuir"] == "600.00"
     assert avance["avance_usuarios"] == [
-        {"usuario_id": str(propio.id), "codigo": propio.codigo, "monto": "650.75"}
+        {
+            "usuario_id": str(propio.id),
+            "codigo": propio.codigo,
+            "monto": "700.00",
+            "monto_tipo_a": "400.25",
+            "monto_tipo_b": "250.50",
+        }
     ]

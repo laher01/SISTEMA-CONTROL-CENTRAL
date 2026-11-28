@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import extract, func, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import aliased
 
 from app.api.deps import OperativeAuthDep, SessionDep, TenantDep
 from app.enums import RolMiembro
@@ -1306,17 +1307,22 @@ def resumen_equipo(
                 "comision_usuario_referencial": str(comision) if comision is not None else None,
             }
         )
-    avance_por_pedido: dict[uuid.UUID, list[tuple[uuid.UUID | None, str | None, Decimal]]] = (
-        defaultdict(list)
-    )
-    for pedido_id, usuario_id, codigo, total in session.execute(
+    emisor = aliased(Empresa)
+    importe = Expediente.importe_total
+    avance_por_pedido: dict[
+        uuid.UUID, list[tuple[uuid.UUID | None, str | None, Decimal, Decimal, Decimal]]
+    ] = defaultdict(list)
+    for pedido_id, usuario_id, codigo, total, tipo_a, tipo_b in session.execute(
         select(
             PedidoGerencia.id,
             Expediente.usuario_id,
             Miembro.codigo,
-            func.coalesce(func.sum(Expediente.importe_total), 0),
+            func.coalesce(func.sum(importe), 0),
+            func.coalesce(func.sum(importe).filter(emisor.clasificacion_proveedor == "A"), 0),
+            func.coalesce(func.sum(importe).filter(emisor.clasificacion_proveedor == "B"), 0),
         )
         .join(Expediente, Expediente.pedido_gerencia_id == PedidoGerencia.id)
+        .outerjoin(emisor, (emisor.id == Expediente.emisor_id) & (emisor.tenant_id == tenant_id))
         .outerjoin(
             Miembro,
             (Miembro.id == Expediente.usuario_id) & (Miembro.tenant_id == tenant_id),
@@ -1337,7 +1343,9 @@ def resumen_equipo(
         .group_by(PedidoGerencia.id, Expediente.usuario_id, Miembro.codigo)
         .order_by(Miembro.codigo, Expediente.usuario_id)
     ):
-        avance_por_pedido[pedido_id].append((usuario_id, codigo, Decimal(total)))
+        avance_por_pedido[pedido_id].append(
+            (usuario_id, codigo, Decimal(total), Decimal(tipo_a), Decimal(tipo_b))
+        )
 
     pedidos = []
     for pedido in session.scalars(
@@ -1361,7 +1369,9 @@ def resumen_equipo(
         )
         asignado = sum((Decimal(a.monto_asignado) for a in asignaciones), Decimal("0"))
         avance_usuarios = avance_por_pedido[pedido.id]
-        ejecutado = sum((total for _, _, total in avance_usuarios), Decimal("0"))
+        ejecutado = sum((total for _, _, total, _, _ in avance_usuarios), Decimal("0"))
+        ejecutado_a = sum((tipo_a for _, _, _, tipo_a, _ in avance_usuarios), Decimal("0"))
+        ejecutado_b = sum((tipo_b for _, _, _, _, tipo_b in avance_usuarios), Decimal("0"))
         pedidos.append(
             {
                 "id": str(pedido.id),
@@ -1373,14 +1383,18 @@ def resumen_equipo(
                 "monto_asignado": str(asignado),
                 "pendiente_distribuir": str(Decimal(pedido.monto_solicitado) - asignado),
                 "monto_ejecutado": str(ejecutado),
+                "monto_tipo_a": str(ejecutado_a),
+                "monto_tipo_b": str(ejecutado_b),
                 "saldo_por_ejecutar": str(Decimal(pedido.monto_solicitado) - ejecutado),
                 "avance_usuarios": [
                     {
                         "usuario_id": str(usuario_id) if usuario_id is not None else None,
                         "codigo": codigo,
                         "monto": str(total),
+                        "monto_tipo_a": str(tipo_a),
+                        "monto_tipo_b": str(tipo_b),
                     }
-                    for usuario_id, codigo, total in avance_usuarios
+                    for usuario_id, codigo, total, tipo_a, tipo_b in avance_usuarios
                 ],
                 "estado": pedido.estado,
                 "asignaciones": [
