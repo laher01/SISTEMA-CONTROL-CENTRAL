@@ -72,6 +72,7 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
   const { datos: equipo, error: errorEquipo, cargando: cargandoEquipo, recargar: recargarEquipo } =
     useDatos<Equipo>("/api/v1/responsable/resumen");
   const [moneda, setMoneda] = useState<"PEN" | "USD">("PEN");
+  const [vistaPedido, setVistaPedido] = useState<"RECEPTORAS" | "USUARIOS">("RECEPTORAS");
   const [mesPedido, setMesPedido] = useState("");
   const [usuarioDestino, setUsuarioDestino] = useState<Record<string, string>>({});
   const [montos, setMontos] = useState<Record<string, string>>({});
@@ -262,7 +263,43 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
   const pedidosMoneda = (equipo?.pedidos ?? []).filter((p) => p.moneda === moneda);
   const mesesPedido = [...new Set(pedidosMoneda.map((p) => p.periodo.slice(0, 7)))];
   const mesVisible = mesesPedido.includes(mesPedido) ? mesPedido : (mesesPedido[0] ?? "");
-  const pedidos = pedidosMoneda.filter((p) => p.periodo.startsWith(mesVisible));
+  const pedidos = pedidosMoneda
+    .filter((p) => p.periodo.startsWith(mesVisible))
+    .sort((a, b) => a.cliente.localeCompare(b.cliente, "es-PE") || a.ruc.localeCompare(b.ruc));
+  const detallePedidos = pedidos.map((pedido) => {
+    const asignado = new Map<string, number>();
+    for (const fila of pedido.asignaciones) {
+      asignado.set(fila.usuario_id, (asignado.get(fila.usuario_id) ?? 0) + Number(fila.monto));
+    }
+    const avance = new Map(pedido.avance_usuarios.map((fila) => [fila.usuario_id, fila]));
+    const ids = new Set([...asignado.keys(), ...avance.keys()]);
+    const usuarios = [...ids].map((id) => {
+      const produccion = avance.get(id);
+      return {
+        id,
+        codigo: produccion?.codigo ?? (id ? nombreUsuario(id) : "Sin Usuario"),
+        asignado: id ? (asignado.get(id) ?? 0) : 0,
+        acumulado: Number(produccion?.monto ?? 0),
+        tipoA: Number(produccion?.monto_tipo_a ?? 0),
+        tipoB: Number(produccion?.monto_tipo_b ?? 0),
+      };
+    }).sort((a, b) => a.codigo.localeCompare(b.codigo, "es-PE", { numeric: true }));
+    return { pedido, usuarios };
+  });
+  type FilaUsuario = (typeof detallePedidos)[number]["usuarios"][number];
+  const pedidosPorUsuario = new Map<string | null, {
+    codigo: string;
+    receptoras: { pedido: Equipo["pedidos"][number]; fila: FilaUsuario }[];
+  }>();
+  if (pestana === "PEDIDOS" && vistaPedido === "USUARIOS") {
+    for (const { pedido, usuarios } of detallePedidos) {
+      for (const fila of usuarios) {
+        const grupo = pedidosPorUsuario.get(fila.id) ?? { codigo: fila.codigo, receptoras: [] };
+        grupo.receptoras.push({ pedido, fila });
+        pedidosPorUsuario.set(fila.id, grupo);
+      }
+    }
+  }
   const pedidosVigentes = pedidos.filter((p) => p.estado !== "CANCELADO");
   const pagos = (equipo?.pagos ?? []).filter((p) => p.moneda === moneda);
   const sumar = (valores: string[]) => valores.reduce((a, n) => a + Number(n), 0);
@@ -381,6 +418,13 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
           </div>
         </div>}
         {mensaje && <p role="status">{mensaje}</p>}
+        <nav className="filtros" aria-label="Vistas de pedidos">
+          <button type="button" aria-pressed={vistaPedido === "RECEPTORAS"}
+            onClick={() => setVistaPedido("RECEPTORAS")}>Por empresa receptora</button>
+          <button type="button" aria-pressed={vistaPedido === "USUARIOS"}
+            onClick={() => setVistaPedido("USUARIOS")}>Por usuario</button>
+        </nav>
+        {vistaPedido === "RECEPTORAS" && <>
         {pedidos.length > 0 && <div style={{ overflowX: "auto" }}><table>
           <thead><tr><th>Destinatario</th><th>Presupuesto bruto</th><th>Acumulado</th><th className="num">Tipo A</th><th className="num">Tipo B</th><th>Saldo por ejecutar</th><th>Distribuido</th><th>Por distribuir</th><th>Estado</th></tr></thead>
           <tbody>{pedidos.map((p) => (
@@ -394,14 +438,8 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
               <td className="num">{formatearMonto(moneda, p.pendiente_distribuir)}</td><td>{p.estado}</td></tr>
           ))}</tbody>
         </table></div>}
-        {pedidos.map((p) => {
-          const montoAsignado = new Map<string, number>();
-          for (const a of p.asignaciones) {
-            montoAsignado.set(a.usuario_id, (montoAsignado.get(a.usuario_id) ?? 0) + Number(a.monto));
-          }
-          const avance = new Map(p.avance_usuarios.map((a) => [a.usuario_id, a]));
-          const usuarios = new Set([...montoAsignado.keys(), ...avance.keys()]);
-          return <section key={p.id} className="panel-configuracion">
+        {detallePedidos.map(({ pedido: p, usuarios }) => (
+          <section key={p.id} className="panel-configuracion">
             <h3>{p.cliente} · {p.ruc}</h3>
             <div className="filtros">
               <label>Usuario de mi equipo
@@ -418,20 +456,58 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
             </div>
             <div style={{ overflowX: "auto" }}><table>
               <thead><tr><th>Usuario</th><th className="num">Asignado</th><th className="num">Acumulado</th><th className="num">Tipo A</th><th className="num">Tipo B</th></tr></thead>
-              <tbody>{[...usuarios].map((id) => (
-                <tr key={id ?? "sin-usuario"}>
-                  <td>{avance.get(id)?.codigo ?? (id ? nombreUsuario(id) : "Sin Usuario")}</td>
-                  <td className="num">{formatearMonto(moneda, id ? (montoAsignado.get(id) ?? 0) : 0)}</td>
-                  <td className="num">{formatearMonto(moneda, avance.get(id)?.monto ?? 0)}</td>
-                  <td className="num">{formatearMonto(moneda, avance.get(id)?.monto_tipo_a ?? 0)}</td>
-                  <td className="num">{formatearMonto(moneda, avance.get(id)?.monto_tipo_b ?? 0)}</td>
+              <tbody>{usuarios.map((fila) => (
+                <tr key={fila.id ?? "sin-usuario"}>
+                  <td>{fila.codigo}</td>
+                  <td className="num">{formatearMonto(moneda, fila.asignado)}</td>
+                  <td className="num">{formatearMonto(moneda, fila.acumulado)}</td>
+                  <td className="num">{formatearMonto(moneda, fila.tipoA)}</td>
+                  <td className="num">{formatearMonto(moneda, fila.tipoB)}</td>
                 </tr>
               ))}
-              {usuarios.size === 0 && <tr><td colSpan={5}>Sin asignaciones ni avance registrado.</td></tr>}
+              {usuarios.length === 0 && <tr><td colSpan={5}>Sin asignaciones ni avance registrado.</td></tr>}
               </tbody>
             </table></div>
-          </section>;
-        })}
+          </section>
+        ))}
+        </>}
+        {vistaPedido === "USUARIOS" && [...pedidosPorUsuario]
+          .sort(([, a], [, b]) => a.codigo.localeCompare(b.codigo, "es-PE", { numeric: true }))
+          .map(([id, { codigo, receptoras }]) => {
+            const vigentes = receptoras.filter(({ pedido }) => pedido.estado !== "CANCELADO");
+            const nombre = equipo?.usuarios.find((u) => u.id === id)?.nombre;
+            return <section key={id ?? "sin-usuario"} className="panel-configuracion">
+              <h3>{nombre ? `${codigo} · ${nombre}` : codigo}</h3>
+              <div style={{ overflowX: "auto" }}><table>
+                <thead><tr>
+                  <th>Empresa receptora</th><th className="num">Asignado</th><th className="num">Acumulado</th>
+                  <th className="num">Tipo A</th><th className="num">Tipo B</th><th>Estado</th>
+                </tr></thead>
+                <tbody>{receptoras.map(({ pedido, fila }) => (
+                  <tr key={pedido.id}>
+                    <td>{pedido.ruc} · {pedido.cliente}</td>
+                    <td className="num">{formatearMonto(moneda, fila.asignado)}</td>
+                    <td className="num">{formatearMonto(moneda, fila.acumulado)}</td>
+                    <td className="num">{formatearMonto(moneda, fila.tipoA)}</td>
+                    <td className="num">{formatearMonto(moneda, fila.tipoB)}</td>
+                    <td>{pedido.estado}</td>
+                  </tr>
+                ))}</tbody>
+                <tfoot><tr>
+                  <th scope="row">Total del usuario</th>
+                  {(["asignado", "acumulado", "tipoA", "tipoB"] as const).map((campo) => (
+                    <td key={campo} className="num"><strong>
+                      {formatearMonto(moneda, vigentes.reduce((total, { fila }) => total + fila[campo], 0))}
+                    </strong></td>
+                  ))}
+                  <td />
+                </tr></tfoot>
+              </table></div>
+            </section>;
+          })}
+        {vistaPedido === "USUARIOS" && pedidos.length > 0 && pedidosPorUsuario.size === 0 && (
+          <p>Sin asignaciones ni avance registrado para el mes seleccionado.</p>
+        )}
         {pedidos.length === 0 && <p>Gerencia aún no te ha asignado pedidos brutos en esta moneda.</p>}
       </>}
       {pestana === "COBROS" && <>
