@@ -3,7 +3,7 @@ from sqlalchemy import select
 
 from app.api.deps import OperativeAuthDep, SessionDep, TenantDep
 from app.enums import RolMiembro
-from app.models import PermisoConfigurado
+from app.models import PermisoConfigurado, Tenant
 from app.schemas import PermisoConfiguradoIn, PermisoConfiguradoOut
 
 router = APIRouter(prefix="/configuracion/permisos", tags=["configuracion"])
@@ -15,6 +15,28 @@ MODULOS_SECRETARIA = {
     "control_documental": "SECRETARIA_MENU_CONTROL_DOCUMENTAL",
     "documentos": "SECRETARIA_MENU_DOCUMENTOS",
 }
+
+
+AVISO_EMPRESAS = "AVISO_SSCO_COACTIVA"
+ROLES_AVISO = ("ADMINISTRADOR", "GERENTE", "SECRETARIA", "RESPONSABLE", "USUARIO", "GESTOR")
+
+
+@router.get("/notificaciones")
+def notificaciones(
+    session: SessionDep, tenant_id: TenantDep, auth: OperativeAuthDep
+) -> dict[str, bool]:
+    if auth.rol not in ROLES_AVISO:
+        raise HTTPException(403, "Rol sin avisos operativos")
+    roles = ROLES_AVISO if auth.rol == RolMiembro.ADMINISTRADOR else (auth.rol,)
+    filas = session.scalars(
+        select(PermisoConfigurado).where(
+            PermisoConfigurado.tenant_id == tenant_id,
+            PermisoConfigurado.permiso == AVISO_EMPRESAS,
+            PermisoConfigurado.rol.in_(roles),
+        )
+    )
+    valores = {fila.rol: fila.habilitado for fila in filas}
+    return {rol: valores.get(rol, True) for rol in roles}
 
 
 @router.get("/secretaria")
@@ -63,6 +85,12 @@ def configurar(
     datos: PermisoConfiguradoIn,
 ) -> PermisoConfigurado:
     _solo_admin(auth.rol)
+    if datos.permiso == AVISO_EMPRESAS:
+        if auth.rol != RolMiembro.ADMINISTRADOR:
+            raise HTTPException(403, "Solo el administrador puede configurar notificaciones")
+        if datos.rol not in ROLES_AVISO:
+            raise HTTPException(422, "Rol no válido para avisos operativos")
+        session.scalar(select(Tenant.id).where(Tenant.id == tenant_id).with_for_update())
     existente = session.scalar(
         select(PermisoConfigurado).where(
             PermisoConfigurado.tenant_id == tenant_id,
