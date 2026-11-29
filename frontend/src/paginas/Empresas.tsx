@@ -101,6 +101,27 @@ export default function Empresas({ sesion }: { sesion: SesionActual }) {
     </th>
   );
 
+  const gestionarProveedor = async (
+    empresa: Empresa, accion: "ELIMINAR" | "DESACTIVAR" | "REACTIVAR",
+  ) => {
+    if (!puedeEliminar || operando) return;
+    if (accion === "ELIMINAR" && !window.confirm(
+      `¿Eliminar el proveedor ${empresa.razon_social} (${empresa.ruc}) si está libre de movimientos vinculados?`,
+    )) return;
+    setOperando(true);
+    setErrorCambio("");
+    setMensaje("");
+    try {
+      await enviarJson(`/api/v1/empresas/${empresa.id}/proveedor`, "POST", { accion });
+      setMensaje("Estado del proveedor actualizado.");
+      recargar();
+    } catch (e) {
+      setErrorCambio(e instanceof Error ? e.message : String(e));
+    } finally {
+      setOperando(false);
+    }
+  };
+
   const eliminarSeleccionadas = async () => {
     if (!puedeEliminar || operando || !idsParaEliminar.length) return;
     if (!window.confirm(`¿Retirar ${idsParaEliminar.length} empresa(s) seleccionada(s)? Se omite el retiro si alguna está en uso.`)) return;
@@ -286,7 +307,7 @@ export default function Empresas({ sesion }: { sesion: SesionActual }) {
           </button>
         </>}
       </div>
-      {puedeEliminar && <div className="acciones">
+      {puedeEliminar && pestana !== "PROVEEDORES" && <div className="acciones">
         <button type="button" disabled={operando || !idsParaEliminar.length} onClick={() => void eliminarSeleccionadas()}>
           Eliminar seleccionadas ({idsParaEliminar.length})
         </button>
@@ -308,7 +329,7 @@ export default function Empresas({ sesion }: { sesion: SesionActual }) {
               <th><input type="checkbox" aria-label="Seleccionar pendientes visibles"
                 checked={pendientes.length > 0 && pendientes.every((e) => seleccion.includes(e.id))}
                 onChange={(ev) => setSeleccion(ev.target.checked ? pendientes.map((e) => e.id) : [])}/></th>
-              {puedeEliminar && <th scope="col">Retiro</th>}
+              {puedeEliminar && <th scope="col">{pestana === "PROVEEDORES" ? "Acciones del proveedor" : "Retiro"}</th>}
               {encabezadoOrdenable("RUC", "ruc")}
               {encabezadoOrdenable("Razón social", "razon_social")}
               {encabezadoOrdenable("Usuario", "usuario")}
@@ -327,7 +348,22 @@ export default function Empresas({ sesion }: { sesion: SesionActual }) {
                     disabled={!pendientes.some((e) => e.id === empresa.id)}
                     checked={seleccion.includes(empresa.id)}
                     onChange={(ev) => setSeleccion((prev) => ev.target.checked ? [...prev, empresa.id] : prev.filter((id) => id !== empresa.id))}/></td>
-                  {puedeEliminar && <td><input type="checkbox" aria-label={`Seleccionar ${empresa.ruc} para eliminar`}
+                  {puedeEliminar && pestana === "PROVEEDORES" && <td>
+                    <div className="acciones">
+                      <button type="button" disabled={operando}
+                        onClick={() => void gestionarProveedor(empresa, "ELIMINAR")}>
+                        Eliminar proveedor
+                      </button>
+                      <button type="button" disabled={operando} onClick={() => void gestionarProveedor(
+                        empresa, empresa.proveedor_activo === false ? "REACTIVAR" : "DESACTIVAR",
+                      )}>
+                        {empresa.proveedor_activo === false ? "Reactivar proveedor" : "Desactivar proveedor"}
+                      </button>
+                      <Link to={`/expedientes?emisor_ruc=${empresa.ruc}`}>Ver expedientes</Link>
+                    </div>
+                    {empresa.proveedor_activo === false && <span className="etiqueta">Proveedor inactivo</span>}
+                  </td>}
+                  {puedeEliminar && pestana !== "PROVEEDORES" && <td><input type="checkbox" aria-label={`Seleccionar ${empresa.ruc} para eliminar`}
                     disabled={operando} checked={seleccionEliminar.includes(empresa.id)}
                     onChange={ev => {
                       const marcada = ev.target.checked;

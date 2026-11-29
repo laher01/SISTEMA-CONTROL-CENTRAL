@@ -56,6 +56,7 @@ export interface Empresa {
   clasificacion_proveedor: ClasificacionProveedor | null;
   usuarios?: EmpresaUsuario[];
   rutas?: string[];
+  proveedor_activo?: boolean;
   autorizada: boolean;
   agente_retencion: boolean;
 }
