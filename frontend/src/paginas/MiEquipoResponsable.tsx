@@ -306,7 +306,8 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
   const acumuladoMes = sumar(pedidosVigentes.map((p) => p.monto_ejecutado));
   const acumuladoTipoA = sumar(pedidosVigentes.map((p) => p.monto_tipo_a));
   const acumuladoTipoB = sumar(pedidosVigentes.map((p) => p.monto_tipo_b));
-  const acumuladoSinTipo = Math.round((acumuladoMes - acumuladoTipoA - acumuladoTipoB) * 100) / 100;
+  const acumuladoTipoAB = acumuladoTipoA + acumuladoTipoB;
+  const acumuladoSinTipo = Math.round((acumuladoMes - acumuladoTipoAB) * 100) / 100;
   return (
     <>
       <h2>Mi equipo — Responsable</h2>
@@ -398,19 +399,27 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
       </table>}
       {pestana === "PEDIDOS" && <>
         <h3>Presupuestos brutos recibidos de Gerencia</h3>
-        {pedidos.length > 0 && <div className="tarjetas" aria-label="Resumen mensual">
+        {pedidos.length > 0 && <div className="tarjetas" aria-label="Resumen mensual"
+          style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 15rem), 1fr))" }}>
           <div className="tarjeta">
             <span>Pedido de Gerencia</span>
             <strong className="cifra">{formatearMonto(moneda, sumar(pedidosVigentes.map((p) => p.monto_solicitado)))}</strong>
           </div>
           <div className="tarjeta">
-            <span>Acumulado del mes</span>
-            <strong className="cifra">{formatearMonto(moneda, acumuladoMes)}</strong>
-            <span>Tipo A <strong>{formatearMonto(moneda, acumuladoTipoA)}</strong></span>
-            <span>Tipo B <strong>{formatearMonto(moneda, acumuladoTipoB)}</strong></span>
-            {acumuladoSinTipo !== 0 && (
+            <span>Acumulado Tipo A</span>
+            <strong className="cifra">{formatearMonto(moneda, acumuladoTipoA)}</strong>
+          </div>
+          <div className="tarjeta">
+            <span>Acumulado Tipo B</span>
+            <strong className="cifra">{formatearMonto(moneda, acumuladoTipoB)}</strong>
+          </div>
+          <div className="tarjeta">
+            <span>Total Tipo A + Tipo B</span>
+            <strong className="cifra">{formatearMonto(moneda, acumuladoTipoAB)}</strong>
+            {acumuladoSinTipo !== 0 && <>
               <span>Sin clasificación <strong>{formatearMonto(moneda, acumuladoSinTipo)}</strong></span>
-            )}
+              <span>Acumulado del mes <strong>{formatearMonto(moneda, acumuladoMes)}</strong></span>
+            </>}
           </div>
           <div className="tarjeta">
             <span>Saldo por ejecutar</span>
