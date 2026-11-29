@@ -21,12 +21,14 @@ from app.models import (
     ComisionResponsableRegla,
     ConfiguracionConsultasEmpresa,
     CuentaAcceso,
+    Documento,
     Empresa,
     Expediente,
     GerenteEmpresa,
     Gestor,
     Miembro,
     PedidoGerencia,
+    ReferenciaGRE,
     SolicitudCargaEmisor,
     Tenant,
     ahora,
@@ -577,6 +579,116 @@ def actualizar(
             "Ya existe una empresa registrada con ese RUC",
         ) from exc
     return empresa
+
+
+class ProveedorAccionIn(BaseModel):
+    accion: Literal["ELIMINAR", "DESACTIVAR", "REACTIVAR"]
+
+
+@router.post("/{empresa_id}/proveedor")
+def gestionar_proveedor(
+    empresa_id: uuid.UUID,
+    datos: ProveedorAccionIn,
+    session: SessionDep,
+    tenant_id: TenantDep,
+    auth: OperativeAuthDep,
+) -> dict[str, bool]:
+    if auth.rol != RolMiembro.ADMINISTRADOR:
+        raise HTTPException(403, "Solo Administración puede gestionar el retiro de proveedores")
+    empresa = session.scalar(
+        select(Empresa)
+        .where(
+            Empresa.id == empresa_id,
+            Empresa.tenant_id == tenant_id,
+            Empresa.deleted_at.is_(None),
+            Empresa.tipo_relacion.in_(["PROVEEDOR", "AMBOS"]),
+        )
+        .with_for_update()
+    )
+    if empresa is None:
+        raise no_encontrado("Proveedor")
+    if datos.accion == "ELIMINAR":
+        empresa_dual = empresa.tipo_relacion == "AMBOS"
+        expediente_asociado = Expediente.emisor_id == empresa_id
+        if not empresa_dual:
+            expediente_asociado = or_(expediente_asociado, Expediente.receptor_id == empresa_id)
+        guia_asociada = ReferenciaGRE.emisor_ruc == empresa.ruc
+        if not empresa_dual:
+            guia_asociada = or_(guia_asociada, ReferenciaGRE.receptor_ruc == empresa.ruc)
+        vinculos = [
+            exists().where(
+                Expediente.tenant_id == tenant_id,
+                Expediente.deleted_at.is_(None),
+                expediente_asociado,
+            ),
+            exists().where(
+                ReferenciaGRE.tenant_id == tenant_id,
+                ReferenciaGRE.documento_id == Documento.id,
+                Documento.tenant_id == tenant_id,
+                Documento.deleted_at.is_(None),
+                guia_asociada,
+            ),
+            exists().where(
+                AsignacionEmpresaGestor.tenant_id == tenant_id,
+                AsignacionEmpresaGestor.empresa_id == empresa_id,
+                AsignacionEmpresaGestor.activo.is_(True),
+            ),
+            exists().where(
+                SolicitudCargaEmisor.tenant_id == tenant_id,
+                SolicitudCargaEmisor.ruc_emisor == empresa.ruc,
+                SolicitudCargaEmisor.estado == "PENDIENTE",
+            ),
+            exists().where(
+                AsignacionPedidoGerencia.tenant_id == tenant_id,
+                AsignacionPedidoGerencia.proveedor_id == empresa_id,
+            ),
+        ]
+        if not empresa_dual:
+            vinculos.extend(
+                [
+                    exists().where(
+                        GerenteEmpresa.tenant_id == tenant_id,
+                        GerenteEmpresa.empresa_id == empresa_id,
+                    ),
+                    exists().where(
+                        AbonoClienteERP.tenant_id == tenant_id,
+                        AbonoClienteERP.cliente_id == empresa_id,
+                    ),
+                    exists().where(
+                        PedidoGerencia.tenant_id == tenant_id,
+                        PedidoGerencia.cliente_id == empresa_id,
+                    ),
+                    exists().where(
+                        ComisionResponsableRegla.tenant_id == tenant_id,
+                        ComisionResponsableRegla.cliente_id == empresa_id,
+                    ),
+                ]
+            )
+        if session.scalar(select(or_(*vinculos))):
+            raise HTTPException(
+                409,
+                "El proveedor tiene registros vinculados. Revisa sus expedientes o desactívalo.",
+            )
+        empresa.clasificacion_proveedor = None
+        if empresa_dual:
+            empresa.tipo_relacion = "CLIENTE"
+        else:
+            empresa.deleted_at = ahora()
+            empresa.autorizada = False
+            empresa.recuperar_en_ingesta = True
+    else:
+        empresa.proveedor_activo = datos.accion == "REACTIVAR"
+
+    auditoria.registrar(
+        session,
+        tenant_id,
+        "GESTION_PROVEEDOR",
+        "empresa",
+        empresa.id,
+        {"ruc": empresa.ruc, "accion": datos.accion, "actor": auth.codigo},
+    )
+    session.commit()
+    return {"ok": True}
 
 
 @router.post("/eliminar-seleccion", response_model=EmpresasEliminarOut)

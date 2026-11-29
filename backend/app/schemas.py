@@ -37,6 +37,7 @@ class EmpresaOut(Orm):
     razon_social: str
     tipo_relacion: TipoRelacionEmpresa
     clasificacion_proveedor: ClasificacionProveedor | None
+    proveedor_activo: bool
     autorizada: bool
     agente_retencion: bool
 

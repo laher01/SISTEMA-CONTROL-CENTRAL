@@ -60,13 +60,14 @@ def asignar(
     _administrador(auth)
     if datos.empresa_id != empresa_id:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Empresa no coincide")
-    empresa = session.get(Empresa, empresa_id)
+    empresa = session.get(Empresa, empresa_id, with_for_update=True)
     gestor = session.get(Gestor, datos.gestor_id)
     responsable = session.get(Miembro, datos.responsable_id)
     if (
         empresa is None
         or empresa.tenant_id != tenant_id
         or empresa.deleted_at
+        or not empresa.proveedor_activo
         or gestor is None
         or gestor.tenant_id != tenant_id
         or gestor.deleted_at

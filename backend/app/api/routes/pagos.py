@@ -257,6 +257,7 @@ def proveedores_pago(
                 Empresa.tenant_id == tenant_id,
                 Empresa.deleted_at.is_(None),
                 Empresa.tipo_relacion.in_(["PROVEEDOR", "AMBOS"]),
+                Empresa.proveedor_activo.is_(True),
             )
             .order_by(Empresa.razon_social)
         )
@@ -1311,11 +1312,12 @@ def agregar_asignacion_pedido(
 
     proveedor = None
     if datos.proveedor_id is not None:
-        proveedor = session.get(Empresa, datos.proveedor_id)
+        proveedor = session.get(Empresa, datos.proveedor_id, with_for_update=True)
         if (
             proveedor is None
             or proveedor.tenant_id != tenant_id
             or proveedor.deleted_at is not None
+            or not proveedor.proveedor_activo
             or proveedor.tipo_relacion not in {"PROVEEDOR", "AMBOS"}
         ):
             raise HTTPException(
