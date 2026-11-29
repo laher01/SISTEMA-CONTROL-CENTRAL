@@ -5,7 +5,7 @@ import ReescanearItems from "./paginas/ReescanearItems";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
 
-import { enviarJson, useDatos } from "./api";
+import { enviarJson, obtener, useDatos } from "./api";
 import { consultarAvisoEmpresas, type AvisoEmpresas } from "./avisoEmpresas";
 import NexusFlotante from "./componentes/NexusFlotante";
 import AparienciaPersonal from "./componentes/AparienciaPersonal";
@@ -186,9 +186,18 @@ export default function App() {
     };
     void Promise.resolve().then(async () => {
       if (controlador.signal.aborted) return;
-      setConsultandoEmpresas(true);
-      mostrar(await consultarAvisoEmpresas(controlador.signal, mostrar));
-      if (!controlador.signal.aborted) setConsultandoEmpresas(false);
+      try {
+        const configuracion = await obtener<Record<string, boolean>>(
+          "/api/v1/configuracion/permisos/notificaciones", controlador.signal,
+        );
+        if (controlador.signal.aborted || configuracion[sesion.rol] !== true) return;
+        setConsultandoEmpresas(true);
+        mostrar(await consultarAvisoEmpresas(controlador.signal, mostrar));
+      } catch {
+        mostrar({ hallazgos: [], incompleta: true });
+      } finally {
+        if (!controlador.signal.aborted) setConsultandoEmpresas(false);
+      }
     });
   }, [cargando, error, sesion]);
 
