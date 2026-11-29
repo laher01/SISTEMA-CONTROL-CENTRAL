@@ -23,7 +23,7 @@ const PERMISO = "ELIMINAR_REGISTROS";
 
 export default function Configuracion({ sesion }: { sesion: SesionActual }) {
   const [seccion, setSeccion] = useState<
-    "permisos" | "acceso" | "empresas" | "mantenimiento" | "administraciones" | "correos" | "pagina-web"
+    "permisos" | "acceso" | "empresas" | "mantenimiento" | "administraciones" | "correos" | "pagina-web" | "notificaciones"
   >(sesion.rol === "SUPERADMIN" ? "administraciones" : window.location.search.includes("seccion=correos") ? "correos" : "permisos");
   const { datos, error, cargando, recargar } = useDatos<PermisoConfigurado[]>(
     "/api/v1/configuracion/permisos",
@@ -48,6 +48,7 @@ export default function Configuracion({ sesion }: { sesion: SesionActual }) {
           <>
             <button onClick={() => setSeccion("acceso")}>Configuración de acceso</button>
             <button onClick={() => setSeccion("empresas")}>Empresas registradas</button>
+            <button onClick={() => setSeccion("notificaciones")}>Configuración de notificaciones</button>
             <button onClick={() => setSeccion("mantenimiento")}>Mantenimiento</button>
             <button onClick={() => setSeccion("correos")}>Recepción Automática</button>
           </>
@@ -142,6 +143,7 @@ export default function Configuracion({ sesion }: { sesion: SesionActual }) {
       {seccion === "administraciones" && sesion.rol === "SUPERADMIN" && <AdministracionesPanel />}
       {seccion === "pagina-web" && sesion.rol === "SUPERADMIN" && <PanelPaginaWeb />}
       {seccion === "acceso" && sesion.rol === "ADMINISTRADOR" && <ConfiguracionAccesoPanel />}
+      {seccion === "notificaciones" && sesion.rol === "ADMINISTRADOR" && <NotificacionesPanel />}
       {seccion === "empresas" && sesion.rol === "ADMINISTRADOR" && <EmpresasRegistradasPanel />}
       {seccion === "mantenimiento" && sesion.rol === "ADMINISTRADOR" && <MantenimientoPanel />}
       {seccion === "correos" && sesion.rol === "ADMINISTRADOR" && <RecepcionAutomaticaPanel />}
@@ -851,6 +853,52 @@ function MantenimientoPanel() {
   );
 }
 
+
+const ROLES_NOTIFICACIONES = {
+  ADMINISTRADOR: "Administrador",
+  GERENTE: "Gerente",
+  SECRETARIA: "Secretaria",
+  RESPONSABLE: "Responsable",
+  USUARIO: "Usuario",
+  GESTOR: "Gestor",
+};
+
+function NotificacionesPanel() {
+  const { datos, cargando, error, recargar } = useDatos<Record<string, boolean>>(
+    "/api/v1/configuracion/permisos/notificaciones",
+  );
+  const [guardando, setGuardando] = useState(false);
+  const [errorGuardado, setErrorGuardado] = useState("");
+
+  const cambiar = async (rol: string, habilitado: boolean) => {
+    setGuardando(true);
+    setErrorGuardado("");
+    try {
+      await enviarJson("/api/v1/configuracion/permisos", "PUT", {
+        rol, permiso: "AVISO_SSCO_COACTIVA", habilitado,
+      });
+      recargar();
+    } catch (e) {
+      setErrorGuardado(e instanceof Error ? e.message : String(e));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return <section className="panel-configuracion">
+    <h3>Configuración de notificaciones</h3>
+    <p>El aviso se aplica la próxima vez que cada rol inicie sesión.</p>
+    {(cargando || guardando) && <p role="status">{guardando ? "Guardando…" : "Cargando…"}</p>}
+    {(errorGuardado || error) && <p role="alert">{errorGuardado || error}</p>}
+    {datos && <fieldset disabled={guardando || cargando}>
+      <legend>Aviso de SSCO y deuda coactiva</legend>
+      {Object.entries(ROLES_NOTIFICACIONES).map(([rol, etiqueta]) => <p key={rol}>
+        <label><input type="checkbox" checked={datos[rol] === true}
+          onChange={e => void cambiar(rol, e.target.checked)} /> {etiqueta}</label>
+      </p>)}
+    </fieldset>}
+  </section>;
+}
 
 function EmpresasRegistradasPanel() {
   const { datos, error, cargando, recargar } = useDatos<Empresa[]>("/api/v1/empresas");

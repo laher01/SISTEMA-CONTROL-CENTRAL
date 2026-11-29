@@ -704,3 +704,29 @@ def test_reintento_protege_ruta_referenciada(
     session.refresh(pendiente)
     assert pendiente.estado == "BLOQUEADO"
     assert ruta.is_file()
+
+
+def test_notificaciones_empresas_por_rol(client, auth_prueba):
+    permisos = "/api/v1/configuracion/permisos"
+    ruta = f"{permisos}/notificaciones"
+    usuario = auth_prueba.contexto
+    assert client.get(ruta).json() == {"USUARIO": True}
+    cambio = {"rol": "USUARIO", "permiso": "AVISO_SSCO_COACTIVA", "habilitado": False}
+    assert client.put(permisos, json=cambio).status_code == 403
+
+    auth_prueba.como_admin()
+    original = client.get(ruta).json()
+    assert set(original) == {
+        "ADMINISTRADOR",
+        "GERENTE",
+        "SECRETARIA",
+        "RESPONSABLE",
+        "USUARIO",
+        "GESTOR",
+    }
+    assert all(original.values())
+    assert client.put(permisos, json=cambio).status_code == 200
+    assert client.get(ruta).json() == {**original, "USUARIO": False}
+
+    auth_prueba.contexto = usuario
+    assert client.get(ruta).json() == {"USUARIO": False}
