@@ -147,6 +147,7 @@ def test_gerencia_entrega_bruto_y_responsable_distribuye(
     assert avance["monto_tipo_a"] == "400.25"
     assert avance["monto_tipo_b"] == "250.50"
     assert avance["saldo_por_ejecutar"] == "800.00"
+    assert avance["saldo_tipo_b"] == "1249.50"
     assert avance["pendiente_distribuir"] == "600.00"
     assert avance["avance_usuarios"] == [
         {

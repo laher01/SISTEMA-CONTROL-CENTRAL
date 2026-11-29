@@ -1386,6 +1386,7 @@ def resumen_equipo(
                 "monto_tipo_a": str(ejecutado_a),
                 "monto_tipo_b": str(ejecutado_b),
                 "saldo_por_ejecutar": str(Decimal(pedido.monto_solicitado) - ejecutado),
+                "saldo_tipo_b": str(Decimal(pedido.monto_solicitado) - ejecutado_b),
                 "avance_usuarios": [
                     {
                         "usuario_id": str(usuario_id) if usuario_id is not None else None,
