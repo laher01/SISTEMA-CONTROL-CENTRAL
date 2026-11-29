@@ -19,7 +19,7 @@ interface Equipo {
     id: string; cliente: string; ruc: string; periodo: string; moneda: string;
     monto_solicitado: string; monto_asignado: string; pendiente_distribuir: string;
     monto_ejecutado: string; monto_tipo_a: string; monto_tipo_b: string;
-    saldo_por_ejecutar: string; estado: string;
+    saldo_tipo_b: string; estado: string;
     asignaciones: { usuario_id: string; monto: string }[];
     avance_usuarios: {
       usuario_id: string | null; codigo: string | null; monto: string;
@@ -401,8 +401,16 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
         <h3>Presupuestos brutos recibidos de Gerencia</h3>
         {pedidos.length > 0 && <div className="tarjetas" aria-label="Resumen mensual"
           style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 15rem), 1fr))" }}>
+          <div className="tarjeta" style={{ gridColumn: "1 / -1" }}>
+            <span>Total global del mes · Tipo A + Tipo B</span>
+            <strong className="cifra">{formatearMonto(moneda, acumuladoTipoAB)}</strong>
+            {acumuladoSinTipo !== 0 && <>
+              <span>Sin clasificación <strong>{formatearMonto(moneda, acumuladoSinTipo)}</strong></span>
+              <span>Acumulado del mes <strong>{formatearMonto(moneda, acumuladoMes)}</strong></span>
+            </>}
+          </div>
           <div className="tarjeta">
-            <span>Pedido de Gerencia</span>
+            <span>Pedido Tipo B de Gerencia</span>
             <strong className="cifra">{formatearMonto(moneda, sumar(pedidosVigentes.map((p) => p.monto_solicitado)))}</strong>
           </div>
           <div className="tarjeta">
@@ -414,16 +422,8 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
             <strong className="cifra">{formatearMonto(moneda, acumuladoTipoB)}</strong>
           </div>
           <div className="tarjeta">
-            <span>Total Tipo A + Tipo B</span>
-            <strong className="cifra">{formatearMonto(moneda, acumuladoTipoAB)}</strong>
-            {acumuladoSinTipo !== 0 && <>
-              <span>Sin clasificación <strong>{formatearMonto(moneda, acumuladoSinTipo)}</strong></span>
-              <span>Acumulado del mes <strong>{formatearMonto(moneda, acumuladoMes)}</strong></span>
-            </>}
-          </div>
-          <div className="tarjeta">
-            <span>Saldo por ejecutar</span>
-            <strong className="cifra">{formatearMonto(moneda, sumar(pedidosVigentes.map((p) => p.saldo_por_ejecutar)))}</strong>
+            <span>Saldo del pedido Tipo B</span>
+            <strong className="cifra">{formatearMonto(moneda, sumar(pedidosVigentes.map((p) => p.saldo_tipo_b)))}</strong>
           </div>
         </div>}
         {mensaje && <p role="status">{mensaje}</p>}
@@ -435,14 +435,14 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
         </nav>
         {vistaPedido === "RECEPTORAS" && <>
         {pedidos.length > 0 && <div style={{ overflowX: "auto" }}><table>
-          <thead><tr><th>Destinatario</th><th>Presupuesto bruto</th><th>Acumulado</th><th className="num">Tipo A</th><th className="num">Tipo B</th><th>Saldo por ejecutar</th><th>Distribuido</th><th>Por distribuir</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Destinatario</th><th>Pedido Tipo B</th><th>Acumulado</th><th className="num">Tipo A</th><th className="num">Tipo B</th><th>Saldo Tipo B</th><th>Distribuido</th><th>Por distribuir</th><th>Estado</th></tr></thead>
           <tbody>{pedidos.map((p) => (
             <tr key={p.id}><td>{p.ruc} · {p.cliente}</td>
               <td className="num">{formatearMonto(moneda, p.monto_solicitado)}</td>
               <td className="num">{formatearMonto(moneda, p.monto_ejecutado)}</td>
               <td className="num">{formatearMonto(moneda, p.monto_tipo_a)}</td>
               <td className="num">{formatearMonto(moneda, p.monto_tipo_b)}</td>
-              <td className="num">{formatearMonto(moneda, p.saldo_por_ejecutar)}</td>
+              <td className="num">{formatearMonto(moneda, p.saldo_tipo_b)}</td>
               <td className="num">{formatearMonto(moneda, p.monto_asignado)}</td>
               <td className="num">{formatearMonto(moneda, p.pendiente_distribuir)}</td><td>{p.estado}</td></tr>
           ))}</tbody>
