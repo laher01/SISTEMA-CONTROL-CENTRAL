@@ -1801,3 +1801,21 @@ def test_verificar_y_corregir_cpe_en_el_ambito_del_gestor(
     assert len(consultados) == 2
     session.refresh(expediente)
     assert expediente.importe_total == Decimal("1695.60")
+
+
+def test_periodo_inicial_considera_fecha_y_facturas_visibles(client, reloj, auth_prueba):
+    ruta = "/api/v1/expedientes/periodo-inicial"
+    reloj.hoy = date(2026, 11, 30)
+    assert client.get(ruta).json() == {"mes": "2026-11"}
+    reloj.hoy = date(2026, 12, 1)
+    assert client.get(ruta).json() == {"mes": "2026-11"}
+    reloj.hoy = date(2026, 12, 6)
+    assert client.get(ruta).json() == {"mes": "2026-11"}
+    subir(client, "diciembre.xml", factura(numero="F001-00000995", fecha="2026-12-06"))
+    assert client.get(ruta).json() == {"mes": "2026-12"}
+    auth_prueba.como_usuario(uuid.uuid4())
+    assert client.get(ruta).json() == {"mes": "2026-11"}
+    reloj.hoy = date(2026, 12, 7)
+    assert client.get(ruta).json() == {"mes": "2026-12"}
+    reloj.hoy = date(2027, 1, 1)
+    assert client.get(ruta).json() == {"mes": "2026-12"}

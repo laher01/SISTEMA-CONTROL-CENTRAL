@@ -5,7 +5,7 @@ import FiltroImportes, { parametrosImportes } from "../componentes/FiltroImporte
 import EncabezadoOrden, { parametrosOrden } from "../componentes/EncabezadoOrden";
 import ExportarExcel from "../ExportarExcel";
 import { useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 
 import { conParametros, descargarPdfExpedientes, eliminar, enviarJson, imprimirExpedientes, obtener, urlPdfExpediente, urlZipExpediente, useDatos } from "../api";
 import { Estado, Paginacion, Semaforo } from "../componentes";
@@ -50,6 +50,27 @@ function detalleLecturaPago(pago: ComprobantePagoExpediente): string {
 }
 
 export default function Expedientes({ sesion }: { sesion: SesionActual }) {
+  const [parametros] = useSearchParams();
+  const periodoExplicito = ["mes", "dia", "fecha_desde", "fecha_hasta"].some(
+    (clave) => parametros.has(clave),
+  );
+  const periodo = useDatos<{ mes: string }>(
+    periodoExplicito ? null : "/api/v1/expedientes/periodo-inicial",
+  );
+
+  if (periodoExplicito) return <ListadoExpedientes sesion={sesion} />;
+  if (periodo.error) return <div>
+    <p role="alert">{periodo.error}</p>
+    <button type="button" onClick={periodo.recargar}>Reintentar</button>
+  </div>;
+  if (!periodo.datos) return <p role="status">Cargando período de expedientes…</p>;
+
+  const siguiente = new URLSearchParams(parametros);
+  siguiente.set("mes", periodo.datos.mes);
+  return <Navigate to={{ search: siguiente.toString() }} replace />;
+}
+
+function ListadoExpedientes({ sesion }: { sesion: SesionActual }) {
   const [parametros, setParametros] = useSearchParams();
   const ubicacion = useLocation();
   const [seleccionados, setSeleccionados] = useState<Set<string>>(new Set());
@@ -184,6 +205,10 @@ export default function Expedientes({ sesion }: { sesion: SesionActual }) {
     else siguiente.delete(clave);
     if (clave === "mes" && valor) { siguiente.delete("dia"); siguiente.delete("fecha_desde"); siguiente.delete("fecha_hasta"); }
     if (["dia", "fecha_desde", "fecha_hasta"].includes(clave) && valor) siguiente.delete("mes");
+    if (["mes", "dia", "fecha_desde", "fecha_hasta"].includes(clave)
+      && !["mes", "dia", "fecha_desde", "fecha_hasta"].some((filtro) => siguiente.get(filtro))) {
+      siguiente.set("mes", "");
+    }
     if (clave === "usuario_id") siguiente.delete("gestor_id");
     if (clave === "responsable_id") { siguiente.delete("usuario_id"); siguiente.delete("gestor_id"); }
     if (clave !== "pagina") siguiente.delete("pagina");

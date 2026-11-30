@@ -1492,6 +1492,37 @@ def verificar_cpe_pendiente(
     }
 
 
+@router.get("/periodo-inicial")
+def periodo_inicial(
+    session: SessionDep,
+    hoy: HoyDep,
+    tenant_id: TenantDep,
+    auth: OperativeAuthDep,
+) -> dict[str, str]:
+    inicio = hoy.replace(day=1)
+    if hoy.day <= 6:
+        factura_actual = session.scalar(
+            select(Expediente.id)
+            .where(
+                Expediente.tenant_id == tenant_id,
+                _alcance_navegacion(tenant_id, auth),
+                Expediente.deleted_at.is_(None),
+                Expediente.tipo_comprobante == TipoComprobante.FACT,
+                Expediente.fecha_emision >= inicio,
+                Expediente.fecha_emision <= hoy,
+                Expediente.documentos.any(
+                    (Documento.tenant_id == tenant_id)
+                    & Documento.deleted_at.is_(None)
+                    & (Documento.tipo_documento == TipoDocumento.FACT)
+                ),
+            )
+            .limit(1)
+        )
+        if factura_actual is None:
+            inicio = date.fromordinal(inicio.toordinal() - 1)
+    return {"mes": inicio.strftime("%Y-%m")}
+
+
 @router.get("/{expediente_id}", response_model=ExpedienteDetalle)
 def detalle(
     session: SessionDep,

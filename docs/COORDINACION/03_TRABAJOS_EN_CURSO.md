@@ -4,6 +4,7 @@
 
 | ID | Trabajo | Área | Responsable | Estado | Rama / PR | Archivos previstos |
 | --- | --- | --- | --- | --- | --- | --- |
+| EXP-PERIODO-INICIAL | Mes inicial según facturas visibles | Expedientes | Chat operativo | En desarrollo | `feat/expedientes-periodo-inicial` | Ruta y vista de Expedientes |
 | PED-RES-AVANCE | Avance mensual por destinatario y Usuario | Pedidos del Responsable | Chat operativo | Compilación, lint, 74 pruebas frontend y 3 pruebas de pedidos y aislamiento aprobadas localmente. CI pendiente | `feat/avance-pedidos-responsable` | Ruta Responsable, vista MiEquipoResponsable y prueba de pedidos brutos |
 | PED-RES-TIPOS-AB | Desglosar avance por clasificación del proveedor | Pedidos del Responsable | Chat operativo | Compilación, lint y 77 pruebas locales aprobadas. CI pendiente | `feat/pedidos-responsable-tipos-ab` | Ruta Responsable, vista MiEquipoResponsable y prueba de pedidos brutos |
 | PED-RES-VISTA-USUARIOS | Transponer asignaciones y avance de receptoras por Usuario | Pedidos del Responsable | Chat operativo | Compilación, lint y 74 pruebas frontend aprobadas localmente. CI pendiente | `feat/pedidos-responsable-vista-usuarios` | Vista MiEquipoResponsable |
