@@ -1,3 +1,4 @@
+import AvisoEmpresasPanel from "./componentes/AvisoEmpresasPanel";
 import ContabilidadItems from "./paginas/ContabilidadItems";
 import CategoriasItems from "./paginas/CategoriasItems";
 import CatalogoItems from "./paginas/CatalogoItems";
@@ -282,19 +283,8 @@ export default function App() {
           </div>
         </header>
         {(consultandoEmpresas || avisoEmpresas) && (
-          <section className="tarjeta" aria-label="Aviso de empresas">
-            <h2>Aviso de empresas</h2>
-            {consultandoEmpresas && <p role="status">Verificando SSCO y deuda coactiva…</p>}
-            {avisoEmpresas?.incompleta && <p role="status">Consulta incompleta. Algún resultado no pudo verificarse o usa un padrón anterior.</p>}
-            {avisoEmpresas && avisoEmpresas.hallazgos.length > 0 && <ul>
-              {avisoEmpresas.hallazgos.map(empresa => <li key={empresa.ruc}>
-                <strong>{empresa.razon} · {empresa.ruc}</strong>
-                {empresa.deuda !== undefined && <span> · Con deuda coactiva{empresa.deuda && ` (S/ ${empresa.deuda})`}</span>}
-                {empresa.ssco !== undefined && <span> · Figura en SSCO{empresa.ssco && ` (corte: ${empresa.ssco})`}</span>}
-              </li>)}
-            </ul>}
-            {!consultandoEmpresas && <button type="button" onClick={() => setAvisoEmpresas(undefined)}>Cerrar aviso</button>}
-          </section>
+          <AvisoEmpresasPanel aviso={avisoEmpresas} consultando={consultandoEmpresas}
+            cerrar={() => setAvisoEmpresas(undefined)} />
         )}
         <Routes>
           {sesion.rol === "SUPERADMIN" ? (
