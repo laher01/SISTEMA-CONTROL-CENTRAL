@@ -184,7 +184,9 @@ export default function Empresas({ sesion }: { sesion: SesionActual }) {
       if (campo === "autorizada") {
         setMensaje(
           valor
-            ? "Autorización activada para los expedientes que ingresen desde ahora."
+            ? (sesion.rol === "ADMINISTRADOR"
+              ? "Receptora autorizada. Sus expedientes pendientes de autorización quedan aprobados."
+              : "Autorización activada para los expedientes que ingresen desde ahora.")
             : "Autorización desactivada para los expedientes que ingresen desde ahora; los expedientes anteriores conservan su estado.",
         );
       }
@@ -263,7 +265,7 @@ export default function Empresas({ sesion }: { sesion: SesionActual }) {
         aparecerá en las dos pestañas. La clasificación Tipo A / Tipo B aplica únicamente a
         proveedores.
       </p>
-      <p className="tenue">El estado de autorización rige para expedientes nuevos; los anteriores conservan su estado registrado.</p>
+      <p className="tenue">Al autorizar una receptora desde Administración, también se aprueban sus expedientes pendientes de autorización.</p>
 
       <div className="acciones">
         <button
@@ -446,6 +448,11 @@ export default function Empresas({ sesion }: { sesion: SesionActual }) {
                     <span className={empresa.autorizada ? "estado-autorizacion-activa" : "estado-autorizacion-desactivada"}>
                       {empresa.autorizada ? "Autorizada" : "Desactivada"}
                     </span>
+                  {sesion.rol === "ADMINISTRADOR" && empresa.autorizada && !esProveedor && (
+                      <button type="button" onClick={() => void cambiar(empresa, "autorizada", true)}>
+                        Activar pendientes
+                      </button>
+                    )}
                   </td>
                   <td>
                     <input

@@ -104,7 +104,7 @@ def test_usuario_no_puede_autorizar_empresa(client: TestClient) -> None:
     assert resultado.status_code == 403, resultado.text
 
 
-def test_cambios_de_autorizacion_no_reescriben_expedientes_historicos(
+def test_admin_activa_expedientes_pendientes_sin_revocarlos_al_desautorizar(
     client: TestClient, auth_prueba: object, engine: Engine
 ) -> None:
     archivo = client.post(
@@ -144,13 +144,13 @@ def test_cambios_de_autorizacion_no_reescriben_expedientes_historicos(
         assert aprobado.json()["autorizada"] is True
         activo = client.get(f"/api/v1/expedientes/{expediente_id}")
         assert activo.status_code == 200, activo.text
-        assert activo.json()["pendiente_aprobacion"] is True
+        assert activo.json()["pendiente_aprobacion"] is False
 
         revocado = client.patch(f"/api/v1/empresas/{receptor_id}", json={"autorizada": False})
         assert revocado.status_code == 200, revocado.text
         pendiente = client.get(f"/api/v1/expedientes/{expediente_id}")
         assert pendiente.status_code == 200, pendiente.text
-        assert pendiente.json()["pendiente_aprobacion"] is True
+        assert pendiente.json()["pendiente_aprobacion"] is False
 
         with Session(engine) as session:
             registros = list(

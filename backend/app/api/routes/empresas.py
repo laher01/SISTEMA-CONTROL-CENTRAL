@@ -6,15 +6,16 @@ import httpx
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field, SecretStr
-from sqlalchemy import exists, or_, select
+from sqlalchemy import exists, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
 from app.api.deps import HoyDep, OperativeAuthDep, SessionDep, SettingsDep, TenantDep
 from app.api.errores import no_encontrado
-from app.enums import RolMiembro
+from app.enums import RolMiembro, TipoAlerta
 from app.models import (
     AbonoClienteERP,
+    Alerta,
     AsignacionEmpresaGestor,
     AsignacionPedidoGerencia,
     ChatMensaje,
@@ -484,8 +485,13 @@ def actualizar(
         RolMiembro.GERENTE,
     ):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "No tiene permiso para modificar Empresas")
-    empresa = session.get(Empresa, empresa_id)
-    if empresa is None or empresa.tenant_id != tenant_id or empresa.deleted_at:
+    consulta_empresa = select(Empresa).where(
+        Empresa.id == empresa_id, Empresa.tenant_id == tenant_id, Empresa.deleted_at.is_(None)
+    )
+    if auth.rol == RolMiembro.ADMINISTRADOR and datos.autorizada is True:
+        consulta_empresa = consulta_empresa.with_for_update()
+    empresa = session.scalar(consulta_empresa)
+    if empresa is None:
         raise no_encontrado("Empresa")
     if auth.rol in (RolMiembro.RESPONSABLE, RolMiembro.GERENTE):
         if datos.model_fields_set != {"autorizada"}:
@@ -564,9 +570,40 @@ def actualizar(
         empresa.id,
         {"anterior": anterior, "nuevo": cambios, "actor": auth.codigo},
     )
-    # La autorización es vigente hacia adelante. Cada expediente conserva su
-    # estado de aprobación capturado al ingresar; cambiar la empresa no reescribe
-    # estados, alertas ni cálculos históricos.
+    if auth.rol == RolMiembro.ADMINISTRADOR and datos.autorizada is True:
+        aprobados = list(
+            session.scalars(
+                update(Expediente)
+                .where(
+                    Expediente.tenant_id == tenant_id,
+                    Expediente.receptor_id == empresa.id,
+                    Expediente.deleted_at.is_(None),
+                    Expediente.pendiente_aprobacion.is_(True),
+                    expediente_tiene_documentos_activos(),
+                )
+                .values(pendiente_aprobacion=False)
+                .returning(Expediente.id)
+            )
+        )
+        if aprobados:
+            session.execute(
+                update(Alerta)
+                .where(
+                    Alerta.tenant_id == tenant_id,
+                    Alerta.expediente_id.in_(aprobados),
+                    Alerta.tipo == TipoAlerta.RECEPTOR_NO_AUTORIZADO,
+                    Alerta.resuelta.is_(False),
+                )
+                .values(resuelta=True, resuelta_at=ahora())
+            )
+            auditoria.registrar(
+                session,
+                tenant_id,
+                "EXPEDIENTES_APROBADOS_POR_RECEPTORA",
+                "empresa",
+                empresa.id,
+                {"cantidad": len(aprobados), "actor": auth.codigo},
+            )
     campos_cambiados = datos.model_fields_set
     if "autorizada" not in campos_cambiados or campos_cambiados - {"autorizada"}:
         recalcular_expedientes(session, tenant_id, hoy, settings, receptor_id=empresa.id)
