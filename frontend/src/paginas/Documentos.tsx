@@ -1,3 +1,4 @@
+import PeriodoInicialListado from "../componentes/PeriodoInicialListado";
 import CeldaCpe from "../componentes/CeldaCpe";
 import FiltroImportes, { parametrosImportes } from "../componentes/FiltroImportes";
 import EncabezadoOrden, { parametrosOrden } from "../componentes/EncabezadoOrden";
@@ -33,6 +34,10 @@ type ResultadoLote = {
 };
 
 export default function Documentos({ sesion }: { sesion: SesionActual }) {
+  return <PeriodoInicialListado><ListadoDocumentos sesion={sesion} /></PeriodoInicialListado>;
+}
+
+function ListadoDocumentos({ sesion }: { sesion: SesionActual }) {
   const [parametros, setParametros] = useSearchParams();
   const responsableId = parametros.get("responsable_id") ?? "";
   const usuarioId = parametros.get("usuario_id") ?? "";
@@ -395,11 +400,17 @@ export default function Documentos({ sesion }: { sesion: SesionActual }) {
     const siguiente = new URLSearchParams(parametros);
     if (valor) siguiente.set(clave, valor);
     else siguiente.delete(clave);
-    if (clave === "mes" && valor) siguiente.delete("fecha_emision");
-    if (clave === "fecha_emision" && valor) siguiente.delete("mes");
+    if (clave === "mes" && valor) {
+      siguiente.delete("fecha_emision");
+      siguiente.delete("dia");
+      siguiente.delete("fecha_desde");
+      siguiente.delete("fecha_hasta");
+    }
+    if (["fecha_emision", "dia", "fecha_desde", "fecha_hasta"].includes(clave) && valor) siguiente.delete("mes");
     if (clave === "usuario_id") siguiente.delete("gestor_id");
     if (clave === "responsable_id") { siguiente.delete("usuario_id"); siguiente.delete("gestor_id"); }
     if (clave !== "pagina") siguiente.delete("pagina");
+    if (clave === "mes" && !valor) siguiente.set("mes", "");
     setParametros(siguiente);
   };
 

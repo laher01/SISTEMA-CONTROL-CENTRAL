@@ -1,3 +1,4 @@
+import PeriodoInicialListado from "../componentes/PeriodoInicialListado";
 import { ROLES_CORRECCION_CPE } from "../componentes/ReprocesarFactura";
 import CeldaCpe from "../componentes/CeldaCpe";
 import FiltroImportes, { parametrosImportes } from "../componentes/FiltroImportes";
@@ -23,6 +24,10 @@ import type {
 const POR_PAGINA = 100;
 
 export default function Registros({ sesion }: { sesion: SesionActual }) {
+  return <PeriodoInicialListado><ListadoRegistros sesion={sesion} /></PeriodoInicialListado>;
+}
+
+function ListadoRegistros({ sesion }: { sesion: SesionActual }) {
   const [parametros, setParametros] = useSearchParams();
   const [seleccionados, setSeleccionados] = useState<Set<string>>(new Set());
   const [eliminandoLote, setEliminandoLote] = useState(false);
@@ -140,6 +145,7 @@ export default function Registros({ sesion }: { sesion: SesionActual }) {
       setSeleccionados(new Set());
       setMensajeLote("");
     }
+    if (clave === "mes" && !valor) siguiente.set("mes", "");
     setParametros(siguiente);
   };
 
