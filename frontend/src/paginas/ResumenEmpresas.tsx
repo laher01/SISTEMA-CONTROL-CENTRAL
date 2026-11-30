@@ -1,18 +1,24 @@
 import { useState, type CSSProperties } from "react";
 
 import { useDatos } from "../api";
+import DocumentosEmpresa from "../componentes/DocumentosEmpresa";
 import { formatearMonto } from "../formato";
+import type { SesionActual } from "../tipos";
 
 type Fila = {
   empresa_id: string; ruc: string; razon_social: string; moneda: "PEN" | "USD";
   expedientes: number; total: string;
 };
 type Resumen = { proveedores: Fila[]; clientes: Fila[] };
-type DocumentoDetalle = { id: string; expediente_id: string | null; nombre_original: string; tipo_documento: string | null; estado: string; fecha_emision: string | null; serie: string | null; correlativo: string | null; moneda: string | null; importe_total: string | null }; 
-type UsuarioEquipo = { id: string; codigo: string; nombre: string };
+type UsuarioEquipo = { id: string; codigo?: string; nombre: string };
 type GestorEquipo = { id: string; usuario_id: string; codigo: string; nombre: string };
 
-export default function ResumenEmpresas({ esResponsable = false }: { esResponsable?: boolean }) {
+export default function ResumenEmpresas({
+  rol, documentosHabilitados,
+}: { rol: SesionActual["rol"]; documentosHabilitados: boolean }) {
+  const esResponsable = rol === "RESPONSABLE";
+  const filtrarUsuario = ["ADMINISTRADOR", "SECRETARIA", "GERENTE", "RESPONSABLE"].includes(rol);
+  const filtrarGestor = filtrarUsuario || rol === "USUARIO";
   const [pestana, setPestana] = useState<"proveedores" | "clientes">("proveedores");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
@@ -24,13 +30,24 @@ export default function ResumenEmpresas({ esResponsable = false }: { esResponsab
   const [empresaDetalle, setEmpresaDetalle] = useState<{ ruc: string; nombre: string; pestana: "proveedores" | "clientes" } | null>(null);
   const { datos: usuarios } = useDatos<UsuarioEquipo[]>(esResponsable ? "/api/v1/miembros/mis-usuarios" : null);
   const { datos: gestores } = useDatos<GestorEquipo[]>(esResponsable ? "/api/v1/gestores" : null);
-  const gestoresDelUsuario = (gestores ?? []).filter((g) => !usuario || g.usuario_id === usuario);
+  const { datos: opciones } = useDatos<{ usuarios: UsuarioEquipo[]; gestores: UsuarioEquipo[] }>(
+    filtrarGestor && !esResponsable ? "/api/v1/dashboard/opciones" : null,
+  );
+  const { datos: opcionesGestores } = useDatos<{ gestores: UsuarioEquipo[] }>(
+    filtrarUsuario && !esResponsable && usuario
+      ? "/api/v1/dashboard/opciones?usuario_id=" + encodeURIComponent(usuario)
+      : null,
+  );
+  const usuariosVisibles = esResponsable ? usuarios ?? [] : opciones?.usuarios ?? [];
+  const gestoresDelUsuario = esResponsable
+    ? (gestores ?? []).filter((g) => !usuario || g.usuario_id === usuario)
+    : (usuario ? opcionesGestores?.gestores : opciones?.gestores) ?? [];
   const params = new URLSearchParams();
   if (desde) params.set("fecha_desde", desde);
   if (hasta) params.set("fecha_hasta", hasta);
   if (moneda) params.set("moneda", moneda);
-  if (esResponsable && usuario) params.set("usuario_id", usuario);
-  if (esResponsable && gestor) params.set("gestor_id", gestor);
+  if (filtrarUsuario && usuario) params.set("usuario_id", usuario);
+  if (filtrarGestor && gestor) params.set("gestor_id", gestor);
   const url = "/api/v1/expedientes/resumen-empresas" + (params.size ? "?" + params.toString() : "");
   const { datos, error, cargando } = useDatos<Resumen>(url);
   const detalleParams = new URLSearchParams();
@@ -39,10 +56,6 @@ export default function ResumenEmpresas({ esResponsable = false }: { esResponsab
   if (gestor) detalleParams.set("gestor_id", gestor);
   if (desde) detalleParams.set("fecha_desde", desde);
   if (hasta) detalleParams.set("fecha_hasta", hasta);
-  detalleParams.set("limit", "100");
-  const { datos: documentosDetalle, error: errorDetalle, cargando: cargandoDetalle } = useDatos<DocumentoDetalle[]>(
-    esResponsable && empresaDetalle ? "/api/v1/documentos?" + detalleParams.toString() : null,
-  );
   const filas = (datos?.[pestana] ?? []).filter((fila) =>
     (fila.ruc + " " + fila.razon_social).toLocaleLowerCase("es").includes(buscar.trim().toLocaleLowerCase("es")),
   );
@@ -64,17 +77,17 @@ export default function ResumenEmpresas({ esResponsable = false }: { esResponsab
       <button type="button" role="tab" aria-selected={pestana === "clientes"}
         onClick={() => { setPestana("clientes"); setEmpresaDetalle(null); }}>Clientes</button>
     </div>
-    {esResponsable && <div className="filtros">
-      <label>Usuario de mi equipo
+    {filtrarGestor && <div className="filtros">
+      {filtrarUsuario && <label>{esResponsable ? "Usuario de mi equipo" : "Usuario"}
         <select value={usuario} onChange={(e) => { setUsuario(e.target.value); setGestor(""); }}>
-          <option value="">Todos mis Usuarios</option>
-          {(usuarios ?? []).map((u) => <option key={u.id} value={u.id}>{u.codigo} — {u.nombre}</option>)}
+          <option value="">{esResponsable ? "Todos mis Usuarios" : "Todos los Usuarios"}</option>
+          {usuariosVisibles.map((u) => <option key={u.id} value={u.id}>{u.codigo ? u.codigo + " — " : ""}{u.nombre}</option>)}
         </select>
-      </label>
-      <label>Gestor del Usuario
+      </label>}
+      <label>{rol === "USUARIO" ? "Gestor de mi equipo" : "Gestor"}
         <select value={gestor} onChange={(e) => setGestor(e.target.value)}>
           <option value="">Todos los Gestores</option>
-          {gestoresDelUsuario.map((g) => <option key={g.id} value={g.id}>{g.codigo} — {g.nombre}</option>)}
+          {gestoresDelUsuario.map((g) => <option key={g.id} value={g.id}>{g.codigo ? g.codigo + " — " : ""}{g.nombre}</option>)}
         </select>
       </label>
     </div>}
@@ -127,26 +140,20 @@ export default function ResumenEmpresas({ esResponsable = false }: { esResponsab
     </div>
     <p>Los indicadores responden a los filtros de búsqueda; las monedas no se mezclan.</p>
     <div className="tabla-responsive" style={{ width: "100%", overflowX: "auto" }}><table style={{ width: "100%", minWidth: 660 }}>
-      <thead><tr><th>RUC</th><th>Empresa</th><th>Moneda</th><th>Expedientes</th><th>Total acumulado</th>{esResponsable && <th>Detalle</th>}</tr></thead>
+      <thead><tr><th>RUC</th><th>Empresa</th><th>Moneda</th><th>Expedientes</th><th>Total acumulado</th>{documentosHabilitados && <th>Detalle</th>}</tr></thead>
       <tbody>{filas.map((f) => <tr key={f.empresa_id + "-" + f.moneda}>
         <td>{f.ruc}</td><td>{f.razon_social}</td><td>{f.moneda}</td>
         <td>{f.expedientes}</td><td>{formatearMonto(f.moneda, Number(f.total))}</td>
-        {esResponsable && <td><button type="button" onClick={() => setEmpresaDetalle({ ruc: f.ruc, nombre: f.razon_social, pestana })}>Ver documentos</button></td>}
-      </tr>)}{!filas.length && <tr><td colSpan={esResponsable ? 6 : 5}>No hay empresas para los filtros seleccionados.</td></tr>}</tbody>
+        {documentosHabilitados && <td><button type="button" onClick={() => setEmpresaDetalle({ ruc: f.ruc, nombre: f.razon_social, pestana })}>Ver documentos</button></td>}
+      </tr>)}{!filas.length && <tr><td colSpan={documentosHabilitados ? 6 : 5}>No hay empresas para los filtros seleccionados.</td></tr>}</tbody>
     </table></div>
-    {esResponsable && empresaDetalle && <div className="tabla-responsive" aria-label="Detalle de documentos" style={{ marginTop: 20, overflowX: "auto" }}>
-      <h3>Documentos de {empresaDetalle.nombre}</h3>
-      <p>Se muestran hasta 100 documentos autorizados. Las fechas del detalle corresponden al registro del documento; el resumen utiliza la fecha de emisión del expediente.</p>
-      <button type="button" onClick={() => setEmpresaDetalle(null)}>Cerrar detalle</button>
-      {cargandoDetalle && <p>Cargando documentos…</p>}
-      {errorDetalle && <p role="alert">{errorDetalle}</p>}
-      <table style={{ width: "100%", minWidth: 660 }}>
-        <thead><tr><th>Archivo</th><th>Tipo</th><th>Estado</th><th>Fecha emisión</th><th>Comprobante</th></tr></thead>
-        <tbody>{(documentosDetalle ?? []).map((d) => <tr key={d.id}>
-          <td>{d.nombre_original}</td><td>{d.tipo_documento ?? "—"}</td><td>{d.estado}</td>
-          <td>{d.fecha_emision ?? "—"}</td><td>{d.expediente_id ? <a href={`/expedientes/${encodeURIComponent(d.expediente_id)}`} target="_blank" rel="noopener noreferrer" title="Abrir expediente en otra pestaña">{[d.serie, d.correlativo].filter(Boolean).join("-") || "Ver expediente"}</a> : ([d.serie, d.correlativo].filter(Boolean).join("-") || "Sin expediente")}</td>
-        </tr>)}{!cargandoDetalle && !documentosDetalle?.length && <tr><td colSpan={5}>Sin documentos para los filtros seleccionados.</td></tr>}</tbody>
-      </table>
-    </div>}
+    {documentosHabilitados && empresaDetalle && (
+      <DocumentosEmpresa
+        key={detalleParams.toString()}
+        nombre={empresaDetalle.nombre}
+        filtros={detalleParams.toString()}
+        cerrar={() => setEmpresaDetalle(null)}
+      />
+    )}
   </section>;
 }
