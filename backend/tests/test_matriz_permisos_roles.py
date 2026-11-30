@@ -105,3 +105,30 @@ def test_superadmin_conserva_inventario_global(client: TestClient, auth_prueba: 
     auth_prueba.como_superadmin()
     respuesta = client.get("/api/v1/configuracion/administraciones")
     assert respuesta.status_code == 200, respuesta.text
+
+
+@pytest.mark.parametrize(
+    ("rol", "esperado"),
+    [
+        ("ADMINISTRADOR", 200),
+        ("GERENTE", 200),
+        ("SECRETARIA", 200),
+        ("RESPONSABLE", 200),
+        ("USUARIO", 200),
+        ("GESTOR", 200),
+        ("SUPERADMIN", 403),
+    ],
+)
+def test_verificar_cpe_seleccionado_para_roles_operativos(
+    client: TestClient, auth_prueba: AuthPrueba, rol: str, esperado: int
+) -> None:
+    import uuid
+
+    auth_prueba.contexto = replace(auth_prueba.contexto, rol=rol, miembro_id=uuid.uuid4())
+    respuesta = client.post(
+        "/api/v1/expedientes/verificar-cpe-pendiente",
+        params={"seleccionado": str(uuid.uuid4())},
+    )
+    assert respuesta.status_code == esperado, respuesta.text
+    if esperado == 200:
+        assert respuesta.json() == {"finalizado": True}

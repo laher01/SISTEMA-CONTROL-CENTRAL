@@ -163,6 +163,10 @@ def get_contexto_operativo(
             and request.url.path == "/api/v1/pagos-responsables/solicitudes-cobro"
         )
         or (request.method == "GET" and request.url.path == "/api/v1/pagos-responsables")
+        or (
+            request.method == "POST"
+            and request.url.path == "/api/v1/expedientes/verificar-cpe-pendiente"
+        )
         or (request.method == "GET" and request.url.path == "/api/v1/expedientes/resumen-empresas")
         or (
             request.method == "PATCH"
