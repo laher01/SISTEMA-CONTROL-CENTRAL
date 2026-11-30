@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
 from sqlalchemy import case, delete, func, or_, select, true, update
@@ -80,6 +81,13 @@ from app.services.permisos import (
 
 NUMERO_RE = re.compile(r"^([a-z0-9]{4})-0*(\d+)$")
 NUMERO_RHE_RE = re.compile(r"^rhe-([a-z0-9]{4})-0*(\d+)$")
+
+ROLES_CORRECCION_CPE = {
+    RolMiembro.ADMINISTRADOR,
+    RolMiembro.RESPONSABLE,
+    RolMiembro.USUARIO,
+    "GESTOR",
+}
 
 router = APIRouter(prefix="/expedientes", tags=["expedientes"])
 
@@ -1357,6 +1365,89 @@ def recalcular(
     return Recalculo(actualizados=actualizados)
 
 
+class CorreccionImporteCpeIn(BaseModel):
+    documento_id: uuid.UUID
+    importe_total: Decimal = Field(ge=0, max_digits=14, decimal_places=2)
+
+
+@router.post("/{expediente_id}/corregir-importe-cpe")
+def corregir_importe_cpe(
+    session: SessionDep,
+    settings: SettingsDep,
+    hoy: HoyDep,
+    tenant_id: TenantDep,
+    auth: OperativeAuthDep,
+    expediente_id: uuid.UUID,
+    datos: CorreccionImporteCpeIn,
+) -> dict[str, str | None]:
+    if auth.rol not in ROLES_CORRECCION_CPE:
+        raise HTTPException(403, "No puedes corregir este expediente.")
+    expediente = session.scalar(
+        select(Expediente)
+        .where(
+            Expediente.id == expediente_id,
+            Expediente.tenant_id == tenant_id,
+            Expediente.deleted_at.is_(None),
+            Expediente.tipo_comprobante == TipoComprobante.FACT,
+        )
+        .with_for_update()
+    )
+    if expediente is None or not _visible_para_auth(expediente, auth, session):
+        raise no_encontrado("Expediente")
+    documento = session.scalar(
+        select(Documento).where(
+            Documento.id == datos.documento_id,
+            Documento.tenant_id == tenant_id,
+            Documento.expediente_id == expediente_id,
+            Documento.deleted_at.is_(None),
+            Documento.tipo_documento == TipoDocumento.FACT,
+        )
+    )
+    if documento is None:
+        raise no_encontrado("Factura")
+    anterior = expediente.importe_total
+    if anterior != datos.importe_total:
+        pago_asignado = session.scalar(
+            select(AsignacionPagoDocumental.id)
+            .where(
+                AsignacionPagoDocumental.tenant_id == tenant_id,
+                AsignacionPagoDocumental.expediente_id == expediente_id,
+            )
+            .limit(1)
+        )
+        if pago_asignado is not None:
+            raise HTTPException(409, "Revisa el pago asignado antes de cambiar el importe.")
+        expediente.importe_total = datos.importe_total
+        actual = dict(documento.datos_extraidos or {})
+        guardada = actual.get("extraccion_confirmada")
+        confirmacion = guardada if isinstance(guardada, dict) else {}
+        guardados = confirmacion.get("campos")
+        campos = dict(guardados) if isinstance(guardados, dict) else {}
+        campos["importe_total"] = str(datos.importe_total)
+        actual["extraccion_confirmada"] = {**confirmacion, "version": 2, "campos": campos}
+        documento.datos_extraidos = actual
+        actualizar_expediente(session, expediente, hoy, settings)
+    if expediente.cpe_estado == "INVALIDO":
+        expediente.cpe_estado = "PENDIENTE"
+    pausa = validacion_cpe.consultar_factura(session, settings, expediente)
+    auditoria.registrar(
+        session,
+        tenant_id,
+        "EXPEDIENTE_IMPORTE_CPE_CORREGIDO",
+        "expediente",
+        expediente.id,
+        {
+            "actor": auth.codigo,
+            "documento_id": str(documento.id),
+            "importe_anterior": str(anterior),
+            "importe_confirmado": str(datos.importe_total),
+            "cpe_estado": expediente.cpe_estado,
+        },
+    )
+    session.commit()
+    return {"estado": expediente.cpe_estado, "pausa": pausa}
+
+
 @router.post("/verificar-cpe-pendiente")
 def verificar_cpe_pendiente(
     session: SessionDep,
@@ -1365,11 +1456,12 @@ def verificar_cpe_pendiente(
     auth: OperativeAuthDep,
     despues_de: uuid.UUID | None = None,
 ) -> dict[str, object]:
-    if auth.rol != RolMiembro.ADMINISTRADOR:
-        raise HTTPException(403, "Solo Administración puede verificar el historial CPE.")
+    if auth.rol not in ROLES_CORRECCION_CPE:
+        raise HTTPException(403, "No puedes verificar el historial CPE.")
 
     consulta = select(Expediente).where(
         Expediente.tenant_id == tenant_id,
+        _alcance_navegacion(tenant_id, auth),
         Expediente.deleted_at.is_(None),
         Expediente.tipo_comprobante == TipoComprobante.FACT,
         or_(Expediente.cpe_estado.is_(None), Expediente.cpe_estado == "PENDIENTE"),

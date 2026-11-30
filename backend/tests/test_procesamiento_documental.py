@@ -793,3 +793,17 @@ def test_pse_no_coincide_con_fragmento_de_razon_social() -> None:
 
     assert detectar_formato_documental("ECLIPSE COMERCIAL") == "DESCONOCIDO"
     assert detectar_formato_documental("PROVEEDOR PSE") == "PSE"
+
+
+def test_importe_total_explicito_supera_total_en_descripcion_del_item() -> None:
+    texto = (
+        "FACTURA ELECTRONICA\nRUC: 10075209831\nE001-802\n"
+        "4.00 UNIDAD MOCHILA INALAMBRICA TOTAL 359.2372\n"
+        "Sub Total Ventas : S/ 1,436.95\nIGV : S/ 258.65\n"
+        "Importe Total : S/\u00a01,695.60\u00a0\n"
+    )
+    resultado = extraer_campos(texto, "TEXTO_PDF", 1.0)
+    assert resultado is not None
+    campos = resultado["campos"]
+    assert isinstance(campos, dict)
+    assert campos["importe_total"]["valor"] == "1695.60"

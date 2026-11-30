@@ -1935,11 +1935,12 @@ def procesar_documento(
     tenant_id: TenantDep,
     auth: OperativeAuthDep,
     documento_id: uuid.UUID,
+    forzar: bool = False,
 ) -> Documento:
     documento = _documento(session, tenant_id, documento_id)
     _validar_ambito_documento(auth, documento, session)
     try:
-        _procesar_y_aplicar(session, settings, almacen, hoy, documento)
+        _procesar_y_aplicar(session, settings, almacen, hoy, documento, forzar_cache=forzar)
     except DocumentoNoProcesable as exc:
         registrar_fallo(session, documento, str(exc))
         session.commit()

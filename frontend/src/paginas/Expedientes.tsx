@@ -1,3 +1,4 @@
+import { ROLES_CORRECCION_CPE } from "../componentes/ReprocesarFactura";
 import VerificarCpeHistorico from "../componentes/VerificarCpeHistorico";
 import CeldaCpe from "../componentes/CeldaCpe";
 import FiltroImportes, { parametrosImportes } from "../componentes/FiltroImportes";
@@ -323,10 +324,10 @@ export default function Expedientes({ sesion }: { sesion: SesionActual }) {
           <ExportarExcel listado="expedientes" ruta={ruta} />
       <div className="acciones">
         <button type="button" onClick={() => { recargar(); recargarResumen(); }}>
-          Actualizar expedientes y total
+          Actualizar lista y totales
         </button>
       </div>
-      {sesion.rol === "ADMINISTRADOR" && <VerificarCpeHistorico recargar={recargar} />}
+      {ROLES_CORRECCION_CPE.includes(sesion.rol) && <VerificarCpeHistorico recargar={recargar} />}
       <div className="filtros">
         <FiltroJerarquia sesion={sesion} responsableId={responsableId} usuarioId={usuarioId} gestorId={gestorId} cambiar={cambiar} />
         <select aria-label="Tipo de empresa" value={tipoEmpresa} onChange={(e) => cambiar("tipo_empresa", e.target.value)}>
@@ -541,7 +542,11 @@ export default function Expedientes({ sesion }: { sesion: SesionActual }) {
                   )) : <span className="tenue">Sin pago vinculado</span>}
                 </td>
                 <td className="num">{formatearMonto(e.moneda, e.importe_total)}</td>
-      <CeldaCpe estado={e.cpe_estado} />
+      <CeldaCpe estado={e.cpe_estado}>
+        {e.cpe_estado === "INVALIDO" && ROLES_CORRECCION_CPE.includes(sesion.rol) && (
+          <Link to={`/expedientes/${e.id}`}>Revisar y reprocesar</Link>
+        )}
+      </CeldaCpe>
                 <td>
                   <a href={urlPdfExpediente(e.id)} download={`expediente-${e.serie}-${e.correlativo}.pdf`}>
                     Descargar PDF

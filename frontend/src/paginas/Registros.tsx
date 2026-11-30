@@ -1,3 +1,4 @@
+import { ROLES_CORRECCION_CPE } from "../componentes/ReprocesarFactura";
 import CeldaCpe from "../componentes/CeldaCpe";
 import FiltroImportes, { parametrosImportes } from "../componentes/FiltroImportes";
 import EncabezadoOrden, { parametrosOrden } from "../componentes/EncabezadoOrden";
@@ -485,7 +486,11 @@ function FilaRegistro({
       <td className="columna-empresa"><strong>{fila.emisor_razon_social || "Sin razón social"}</strong><small className="bloque tenue">RUC {fila.emisor_ruc}</small></td>
       <td className="columna-empresa"><strong>{fila.receptor_razon_social || "Sin razón social"}</strong><small className="bloque tenue">RUC {fila.receptor_ruc}</small></td>
       <td className="num">{formatearMonto(fila.moneda, fila.importe_total)}</td>
-      <CeldaCpe estado={fila.cpe_estado} />
+      <CeldaCpe estado={fila.cpe_estado}>
+        {fila.cpe_estado === "INVALIDO" && ROLES_CORRECCION_CPE.includes(sesion.rol) && (
+          <Link to={`/expedientes/${fila.expediente_id}`}>Revisar y reprocesar</Link>
+        )}
+      </CeldaCpe>
       <td>
         <div className="acciones-registro">
           <a href={urlZipExpediente(fila.expediente_id)}>Descargar ZIP</a>
