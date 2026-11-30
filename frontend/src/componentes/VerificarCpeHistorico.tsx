@@ -26,7 +26,7 @@ export default function VerificarCpeHistorico({ recargar }: { recargar: () => vo
 
     detener.current = false;
     setOcupado(true);
-    setMensaje("");
+    setMensaje("Consultando facturas pendientes…");
     setError("");
     let revisadas = 0;
     let validas = 0;
@@ -62,7 +62,8 @@ export default function VerificarCpeHistorico({ recargar }: { recargar: () => vo
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setMensaje(finalizado ? `Recorrido terminado · ${resumen()}` : resumen());
+      setMensaje(finalizado && revisadas === 0 ? "No hay más facturas pendientes en este recorrido."
+        : finalizado ? `Recorrido terminado · ${resumen()}` : resumen());
       setOcupado(false);
       if (revisadas) recargar();
     }

@@ -55,6 +55,7 @@ export default function Expedientes({ sesion }: { sesion: SesionActual }) {
   const [seleccionados, setSeleccionados] = useState<Set<string>>(new Set());
   const [mensaje, setMensaje] = useState("");
   const [imprimiendo, setImprimiendo] = useState(false);
+  const [actualizacionSolicitada, setActualizacionSolicitada] = useState(false);
   const [descargando, setDescargando] = useState(false);
   const [eliminando, setEliminando] = useState(false);
 
@@ -171,9 +172,11 @@ export default function Expedientes({ sesion }: { sesion: SesionActual }) {
     (!buscar.trim() || guia.factura.toLowerCase().includes(buscar.trim().toLowerCase()) ||
       guia.emisor_ruc.includes(buscar.trim()) || guia.receptor_ruc.includes(buscar.trim()))
   );
-  const { datos: resumen, error: errorResumen, recargar: recargarResumen } = useDatos<{ total_expedientes: number; total_pen: string; total_usd: string; distribucion: FilaClasificacion[] }>(
+  const { datos: resumen, error: errorResumen, cargando: cargandoResumen, recargar: recargarResumen } = useDatos<{ total_expedientes: number; total_pen: string; total_usd: string; distribucion: FilaClasificacion[] }>(
     conParametros("/api/v1/expedientes/resumen", filtrosBase),
   );
+
+  const actualizandoLista = cargando || cargandoResumen;
 
   const cambiar = (clave: string, valor: string) => {
     const siguiente = new URLSearchParams(parametros);
@@ -323,9 +326,18 @@ export default function Expedientes({ sesion }: { sesion: SesionActual }) {
       <h2>Expedientes</h2>
           <ExportarExcel listado="expedientes" ruta={ruta} />
       <div className="acciones">
-        <button type="button" onClick={() => { recargar(); recargarResumen(); }}>
-          Actualizar lista y totales
+        <button type="button" disabled={actualizandoLista} onClick={() => {
+          setActualizacionSolicitada(true);
+          recargar();
+          recargarResumen();
+        }}>
+          {actualizacionSolicitada && actualizandoLista ? "Actualizando…" : "Actualizar lista y totales"}
         </button>
+        {actualizacionSolicitada && !actualizandoLista && (
+          <span role="status">
+            {error || errorResumen ? "No se pudo completar la actualización." : "Lista y totales actualizados."}
+          </span>
+        )}
       </div>
       {ROLES_CORRECCION_CPE.includes(sesion.rol) && <VerificarCpeHistorico recargar={recargar} />}
       <div className="filtros">
