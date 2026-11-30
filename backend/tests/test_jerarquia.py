@@ -80,7 +80,8 @@ def test_gestor_pertenece_a_usuario_y_propaga_propiedad(
     produccion = client.get("/api/v1/produccion/resumen")
     assert produccion.status_code == 200, produccion.text
     filas = produccion.json()["filas"]
-    assert filas == []  # La aprobación no reescribe el expediente que ya ingresó.
+    assert len(filas) == 1
+    assert filas[0]["gestor_id"] == gestor["id"]
 
     nueva = client.post(
         "/api/v1/documentos",
