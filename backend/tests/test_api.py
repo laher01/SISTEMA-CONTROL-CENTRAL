@@ -1754,9 +1754,11 @@ def test_verificar_y_corregir_cpe_en_el_ambito_del_gestor(
     session.commit()
 
     ruta = "/api/v1/expedientes/verificar-cpe-pendiente"
+    otro = subir(client, "otra-historica.xml", factura(numero="F001-00000991"))
+    seleccionado = {"seleccionado": documento["expediente_id"]}
     gestor = auth_prueba.contexto
     auth_prueba.como_usuario(uuid.uuid4())
-    assert client.post(ruta).json() == {"finalizado": True}
+    assert client.post(ruta, params=seleccionado).json() == {"finalizado": True}
     correccion = f"/api/v1/expedientes/{documento['expediente_id']}/corregir-importe-cpe"
     ajuste = {"importe_total": "1695.60", "documento_id": documento["id"]}
     assert client.post(correccion, json=ajuste).status_code == 404
@@ -1782,14 +1784,17 @@ def test_verificar_y_corregir_cpe_en_el_ambito_del_gestor(
         )
 
     monkeypatch.setattr("app.services.validacion_cpe.httpx.post", consultar)
-    respuesta = client.post(ruta)
+    respuesta = client.post(ruta, params=seleccionado)
     assert respuesta.json() == {
         "finalizado": False,
         "expediente_id": documento["expediente_id"],
         "estado": "VALIDO",
         "pausa": None,
     }
-    assert client.post(ruta).json() == {"finalizado": True}
+    assert client.post(ruta, params=seleccionado).json() == {"finalizado": True}
+    assert (
+        client.get(f"/api/v1/expedientes/{otro['expediente_id']}").json()["cpe_estado"] != "VALIDO"
+    )
     assert len(consultados) == 1
     assert client.post(correccion, json=ajuste).json() == {"estado": "VALIDO", "pausa": None}
     assert consultados[-1]["total"] == 1695.60

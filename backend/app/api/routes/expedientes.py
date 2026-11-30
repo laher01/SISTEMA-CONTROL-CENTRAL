@@ -1455,8 +1455,12 @@ def verificar_cpe_pendiente(
     tenant_id: TenantDep,
     auth: OperativeAuthDep,
     despues_de: uuid.UUID | None = None,
+    seleccionado: uuid.UUID | None = None,
 ) -> dict[str, object]:
-    if auth.rol not in ROLES_CORRECCION_CPE:
+    roles = ROLES_CORRECCION_CPE
+    if seleccionado is not None:
+        roles = roles | {RolMiembro.GERENTE, RolMiembro.SECRETARIA}
+    if auth.rol not in roles:
         raise HTTPException(403, "No puedes verificar el historial CPE.")
 
     consulta = select(Expediente).where(
@@ -1471,7 +1475,9 @@ def verificar_cpe_pendiente(
             & (Documento.tipo_documento == TipoDocumento.FACT)
         ),
     )
-    if despues_de is not None:
+    if seleccionado is not None:
+        consulta = consulta.where(Expediente.id == seleccionado)
+    elif despues_de is not None:
         consulta = consulta.where(Expediente.id > despues_de)
     expediente = session.scalar(consulta.order_by(Expediente.id).limit(1).with_for_update())
     if expediente is None:

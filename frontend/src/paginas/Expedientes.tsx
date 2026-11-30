@@ -436,6 +436,7 @@ export default function Expedientes({ sesion }: { sesion: SesionActual }) {
         >
           {descargando ? "Preparando PDF…" : `Descargar PDF (${seleccionados.size})`}
         </button>
+        <VerificarCpeHistorico recargar={recargar} seleccionados={seleccionados} />
         {capacidades?.puede_retirar && (
           <button className="peligro" disabled={seleccionados.size === 0 || eliminando} onClick={() => void eliminarSeleccion()}>
             {eliminando ? "Procesando…" : sesion.rol === "RESPONSABLE" ? `Solicitar retiro MISD (${seleccionados.size})` : `Eliminar seleccionados (${seleccionados.size})`}
