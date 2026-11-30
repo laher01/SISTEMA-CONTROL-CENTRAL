@@ -1,0 +1,12 @@
+.aviso-empresas__tabla { overflow-x: auto; margin-block: 0.75rem; }
+.aviso-empresas__ruta { white-space: nowrap; }
+.aviso-empresas [aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -4px; }
+.aviso-empresas [data-tipo="A"], .aviso-empresas [data-tipo="B"] {
+  display: inline-block;
+  border-radius: 0.3rem;
+  padding: 0.15rem 0.45rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.aviso-empresas [data-tipo="A"] { background: #e3f4e7; color: #155b30; }
+.aviso-empresas [data-tipo="B"] { background: #fff0dc; color: #8a4205; }

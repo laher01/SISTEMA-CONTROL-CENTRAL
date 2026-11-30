@@ -1,9 +1,17 @@
 import { obtener } from "./api";
 import type { Empresa } from "./tipos";
 
-type Coactiva = { estado: string; monto?: string };
+type Coactiva = { estado: string; monto?: string; registros?: number };
 type SSCO = { estado: string; corte?: string; desactualizado?: boolean };
-export type HallazgoEmpresa = { ruc: string; razon: string; deuda?: string; ssco?: string };
+export type HallazgoEmpresa = {
+  ruc: string;
+  razon: string;
+  tipo: Empresa["clasificacion_proveedor"];
+  rutas: string[];
+  deuda?: string;
+  registros?: number;
+  ssco?: string;
+};
 export type AvisoEmpresas = { hallazgos: HallazgoEmpresa[]; incompleta: boolean };
 
 export async function consultarAvisoEmpresas(
@@ -25,8 +33,16 @@ export async function consultarAvisoEmpresas(
         const d = deuda.status === "fulfilled" ? deuda.value : undefined;
         const s = ssco.status === "fulfilled" ? ssco.value : undefined;
         aviso.incompleta ||= !d || !s || Boolean(s.desactualizado);
-        const hallazgo: HallazgoEmpresa = { ruc: empresa.ruc, razon: empresa.razon_social };
-        if (d?.estado === "Con deuda") hallazgo.deuda = d.monto ?? "";
+        const hallazgo: HallazgoEmpresa = {
+          ruc: empresa.ruc,
+          razon: empresa.razon_social,
+          tipo: empresa.clasificacion_proveedor ?? null,
+          rutas: (empresa.rutas ?? []).map(ruta => ruta.split(" → ").reverse().join(" → ")),
+        };
+        if (d?.estado === "Con deuda") {
+          hallazgo.deuda = d.monto ?? "";
+          hallazgo.registros = d.registros;
+        }
         if (s?.estado === "Figura en el padrón") hallazgo.ssco = s.corte ?? "";
         if (hallazgo.deuda !== undefined || hallazgo.ssco !== undefined) aviso.hallazgos.push(hallazgo);
       }));
