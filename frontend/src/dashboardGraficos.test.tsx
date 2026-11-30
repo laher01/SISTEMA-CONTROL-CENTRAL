@@ -7,7 +7,10 @@ import Dashboard from "./paginas/Dashboard";
 import type { DashboardDesgloseFila, DashboardResumen, SesionActual } from "./tipos";
 
 const mocks = vi.hoisted(() => ({ useDatos: vi.fn() }));
-vi.mock("./api", () => ({ useDatos: mocks.useDatos }));
+vi.mock("./api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./api")>(),
+  useDatos: mocks.useDatos,
+}));
 const filas: [DashboardDesgloseFila, DashboardDesgloseFila] = [
   { clave: "2026-09", etiqueta: "09/2026", ruc: null, expedientes: 55, total_pen: "91406", total_usd: "0" },
   { clave: "2026-08", etiqueta: "08/2026", ruc: null, expedientes: 62, total_pen: "101160", total_usd: "0" },
@@ -51,7 +54,7 @@ describe("Gráficos y meses del dashboard", () => {
   it.each(["SUPERADMIN", "ADMINISTRADOR", "GERENTE", "SECRETARIA", "RESPONSABLE", "USUARIO", "GESTOR"] as const)("%s recibe los gráficos comunes y etiquetas de mes", (rol) => {
     mocks.useDatos.mockImplementation((ruta: string) => ({
       cargando: false,
-      datos: ruta.includes("/resumen") ? {
+      datos: ruta.endsWith("/periodo-inicial") ? { mes: "2026-11" } : ruta.includes("/resumen") ? {
         expedientes_total: 117, por_estado: { VERDE: 116, AMARILLO: 1, NARANJA: 0, ROJO: 0 },
         pendientes_aprobacion: 0, documentos_pendientes: {}, alertas_abiertas: {}, montos,
       } : ruta.includes("/desglose") ? { agrupar_por: "mes", filas } : {},
@@ -60,6 +63,8 @@ describe("Gráficos y meses del dashboard", () => {
     expect(html).toContain('aria-label="Gráfico de vista ordenada"');
     expect(html).toContain('aria-label="Gráfico de montos"');
     expect(html).toContain("Mes de emisión");
+    expect(mocks.useDatos).toHaveBeenCalledWith("/api/v1/dashboard/resumen?mes=2026-11");
+    expect(mocks.useDatos).toHaveBeenCalledWith(expect.stringMatching(/dashboard\/desglose.*[&]mes=2026-11$/));
     expect(html.indexOf("dashboard-graficos")).toBeGreaterThan(html.indexOf("Alertas abiertas"));
     expect(html.indexOf("dashboard-graficos")).toBeGreaterThan(html.lastIndexOf("</table>"));
     expect(html).toContain("Enero/");

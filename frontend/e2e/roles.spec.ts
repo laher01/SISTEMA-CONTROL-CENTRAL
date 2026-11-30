@@ -78,6 +78,7 @@ for (const rol of ["ADMINISTRADOR", "GERENTE", "SECRETARIA", "RESPONSABLE", "USU
         rol, codigo: "PRUEBA01", nombre: "Cuenta de prueba", cambio_clave_obligatorio: false,
         jerarquia: [], es_administracion_demo: false,
       });
+      if (url.pathname === "/api/v1/expedientes/periodo-inicial") return json({ mes: "2026-09" });
       if (url.pathname === "/api/v1/dashboard/opciones") return json({ responsables: [], usuarios: [], gestores: [], emisores: [], receptores: [] });
       if (url.pathname === "/api/v1/dashboard/resumen") return json({
         expedientes_total: cantidad, por_estado: { VERDE: cantidad, AMARILLO: 0, NARANJA: 0, ROJO: 0 },
@@ -100,6 +101,9 @@ for (const rol of ["ADMINISTRADOR", "GERENTE", "SECRETARIA", "RESPONSABLE", "USU
     const cantidades = page.getByRole("region", { name: "Gráfico de vista ordenada", exact: true });
     const montos = page.getByRole("region", { name: "Gráfico de montos", exact: true });
     await expect(cantidades.getByRole("listitem").first()).toContainText("Septiembre/2026");
+    await expect(page.getByLabel("Mes de emisión", { exact: true })).toHaveValue("09");
+    await expect(cantidades.getByRole("listitem")).toHaveCount(1);
+    await page.getByLabel("Mes de emisión", { exact: true }).selectOption("");
     await page.getByLabel("Orden", { exact: true }).selectOption("asc");
     await expect(cantidades.getByRole("listitem").first()).toContainText("Agosto/2026");
     await page.getByLabel("Año del mes", { exact: true }).fill("2026");
@@ -149,8 +153,8 @@ for (const rol of ["ADMINISTRADOR", "GERENTE", "SECRETARIA", "RESPONSABLE", "USU
     await expect(page.getByRole("tab", { name: "Líneas", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(montos).toContainText("S/ 0.00");
     await page.getByRole("button", { name: "Limpiar filtros", exact: true }).click();
-    await expect(cantidades.getByRole("listitem")).toHaveCount(2);
-    await expect(montos).toContainText("S/ 500.00");
+    await expect(cantidades.getByRole("listitem")).toHaveCount(1);
+    await expect(montos).toContainText("S/ 300.00");
     await expect(page.getByRole("tab", { name: "Líneas", exact: true })).toHaveAttribute("aria-selected", "true");
   });
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { useDatos } from "../api";
+import { conParametros, useDatos } from "../api";
 import { agrupacionInicial, controlesDashboard } from "../dashboardRoles";
 import { GraficoMontos, GraficoVistaOrdenada, VistasGraficosDashboard } from "../componentes/GraficosDashboard";
 import { etiquetaFilaDashboard, MESES_DASHBOARD, type VistaGrafico } from "../dashboardGraficos";
@@ -17,6 +17,18 @@ import {
 } from "../tipos";
 
 export default function Dashboard({ sesion }: { sesion: SesionActual }) {
+  const periodo = useDatos<{ mes: string }>("/api/v1/expedientes/periodo-inicial");
+
+  if (periodo.error) return <div>
+    <p role="alert">{periodo.error}</p>
+    <button type="button" onClick={periodo.recargar}>Reintentar</button>
+  </div>;
+  if (!periodo.datos) return <p role="status">Cargando período del Dashboard…</p>;
+
+  return <DashboardPeriodo sesion={sesion} mesInicial={periodo.datos.mes} />;
+}
+
+function DashboardPeriodo({ sesion, mesInicial }: { sesion: SesionActual; mesInicial: string }) {
   const { responsable: esAdministracion, usuario: mostrarUsuario, gestor: mostrarGestor } = controlesDashboard(sesion.rol);
 
   const [agruparPor, setAgruparPor] = useState<AgrupacionDashboard>(agrupacionInicial(sesion.rol));
@@ -25,8 +37,8 @@ export default function Dashboard({ sesion }: { sesion: SesionActual }) {
   const [responsableId, setResponsableId] = useState("");
   const [usuarioId, setUsuarioId] = useState("");
   const [gestorId, setGestorId] = useState("");
-  const [mes, setMes] = useState("");
-  const [anioMes, setAnioMes] = useState(String(new Date().getFullYear()));
+  const [mes, setMes] = useState(mesInicial);
+  const [anioMes, setAnioMes] = useState(mesInicial.slice(0, 4));
   const [emisorId, setEmisorId] = useState("");
   const [receptorId, setReceptorId] = useState("");
   const [tipoEmpresa, setTipoEmpresa] = useState<"" | "A" | "B">("");
@@ -67,12 +79,14 @@ export default function Dashboard({ sesion }: { sesion: SesionActual }) {
     (datos?.documentos_pendientes.PENDIENTE_CLASIFICACION ?? 0) +
     (datos?.documentos_pendientes.PENDIENTE_RELACION ?? 0);
 
+  const periodoExpedientes = { mes, fecha_desde: fechaDesde, fecha_hasta: fechaHasta };
+
   const limpiarFiltros = () => {
     setResponsableId("");
     setUsuarioId("");
     setGestorId("");
-    setMes("");
-    setAnioMes(String(new Date().getFullYear()));
+    setMes(mesInicial);
+    setAnioMes(mesInicial.slice(0, 4));
     setEmisorId("");
     setReceptorId("");
     setTipoEmpresa("");
@@ -94,14 +108,14 @@ export default function Dashboard({ sesion }: { sesion: SesionActual }) {
               {ESTADOS_EXPEDIENTE.map((estado) => (
                 <Link
                   key={estado}
-                  to={`/expedientes?estado=${estado}`}
+                  to={conParametros("/expedientes", { ...periodoExpedientes, estado })}
                   className={`tarjeta borde-${estado.toLowerCase()}`}
                 >
                   <span className="cifra">{datos.por_estado[estado]}</span>
                   <span>{ETIQUETA_ESTADO[estado]}</span>
                 </Link>
               ))}
-              <Link to="/expedientes?pendiente_aprobacion=true" className="tarjeta">
+              <Link to={conParametros("/expedientes", { ...periodoExpedientes, pendiente_aprobacion: "true" })} className="tarjeta">
                 <span className="cifra">{datos.pendientes_aprobacion}</span>
                 <span>Pendientes de aprobación</span>
               </Link>
@@ -195,7 +209,10 @@ export default function Dashboard({ sesion }: { sesion: SesionActual }) {
                 </label>
                 <label>
                   Mes de emisión
-                  <select aria-label="Mes de emisión" disabled={!/^[1-9]\d{3}$/.test(anioMes)} value={mes ? mes.slice(5) : ""} onChange={(e) => setMes(e.target.value ? `${anioMes}-${e.target.value}` : "")}>
+                  <select aria-label="Mes de emisión" disabled={!/^[1-9]\d{3}$/.test(anioMes)} value={mes ? mes.slice(5) : ""} onChange={(e) => {
+                    setMes(e.target.value ? `${anioMes}-${e.target.value}` : "");
+                    if (e.target.value) { setFechaDesde(""); setFechaHasta(""); }
+                  }}>
                     <option value="">Todos los meses</option>
                     {MESES_DASHBOARD.map((nombre, indice) => (
                       <option key={nombre} value={String(indice + 1).padStart(2, "0")}>{nombre}/{anioMes}</option>
@@ -217,7 +234,7 @@ export default function Dashboard({ sesion }: { sesion: SesionActual }) {
                   <input
                     type="date"
                     value={fechaDesde}
-                    onChange={(e) => setFechaDesde(e.target.value)}
+                    onChange={(e) => { setFechaDesde(e.target.value); if (e.target.value) setMes(""); }}
                   />
                 </label>
                 <label>
@@ -225,7 +242,7 @@ export default function Dashboard({ sesion }: { sesion: SesionActual }) {
                   <input
                     type="date"
                     value={fechaHasta}
-                    onChange={(e) => setFechaHasta(e.target.value)}
+                    onChange={(e) => { setFechaHasta(e.target.value); if (e.target.value) setMes(""); }}
                   />
                 </label>
                 <button onClick={limpiarFiltros}>Limpiar filtros</button>
