@@ -28,9 +28,9 @@ def test_cliente_sin_validar_no_cuenta_y_se_muestra_no_valido(
     autorizar_receptor(client, auth_prueba)
     resumen_validado = client.get("/api/v1/produccion/resumen")
     assert resumen_validado.status_code == 200, resumen_validado.text
-    assert resumen_validado.json()["filas"] == []
+    assert len(resumen_validado.json()["filas"]) == 1
 
-    # La autorización vigente solo aplica a expedientes ingresados desde ahora.
+    # Los expedientes pendientes también se incorporan al autorizar.
     subir(client, "factura-autorizada.xml", factura(numero="F001-00000124"))
     resumen_validado = client.get("/api/v1/produccion/resumen")
     assert resumen_validado.status_code == 200, resumen_validado.text
@@ -39,9 +39,8 @@ def test_cliente_sin_validar_no_cuenta_y_se_muestra_no_valido(
 
     compras_validado = client.get("/api/v1/produccion/compras")
     autorizado = next(f for f in compras_validado.json() if f["cliente_autorizado"])
-    anterior = next(f for f in compras_validado.json() if not f["cliente_autorizado"])
     assert float(autorizado["importe_total"]) > 0
-    assert Decimal(anterior["importe_total"]) == Decimal("0")
+    assert all(f["cliente_autorizado"] for f in compras_validado.json())
 
     empresa = next(e for e in client.get("/api/v1/empresas").json() if e["ruc"] == "20100000001")
     contexto_anterior = auth_prueba.contexto
@@ -83,5 +82,5 @@ def test_cliente_eliminado_no_se_reactiva_con_otra_factura(
     subir(client, "factura2.xml", factura(numero="F001-00000125"))
     resumen = client.get("/api/v1/produccion/resumen")
     assert resumen.status_code == 200, resumen.text
-    assert resumen.json()["filas"] == []
+    assert len(resumen.json()["filas"]) == 1
     assert receptor["id"] not in {e["id"] for e in client.get("/api/v1/empresas").json()}
