@@ -21,12 +21,12 @@ export default function VerificarCpeHistorico({ recargar }: { recargar: () => vo
   const verificar = async () => {
     if (ocupado || !Number.isInteger(limite) || limite < 1 || limite > 1000) return;
     if (!window.confirm(
-      `¿Verificar hasta ${limite} facturas sin resultado CPE en esta empresa, en todas las páginas y sin aplicar los filtros? Cada consulta puede consumir una unidad de APIPERU.`,
+      `¿Verificar hasta ${limite} facturas sin resultado CPE a las que tienes acceso, en todas las páginas y sin aplicar los filtros? Cada consulta puede consumir una unidad de APIPERU.`,
     )) return;
 
     detener.current = false;
     setOcupado(true);
-    setMensaje("");
+    setMensaje("Consultando facturas pendientes…");
     setError("");
     let revisadas = 0;
     let validas = 0;
@@ -62,7 +62,8 @@ export default function VerificarCpeHistorico({ recargar }: { recargar: () => vo
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setMensaje(finalizado ? `Recorrido terminado · ${resumen()}` : resumen());
+      setMensaje(finalizado && revisadas === 0 ? "No hay más facturas pendientes en este recorrido."
+        : finalizado ? `Recorrido terminado · ${resumen()}` : resumen());
       setOcupado(false);
       if (revisadas) recargar();
     }
@@ -74,7 +75,7 @@ export default function VerificarCpeHistorico({ recargar }: { recargar: () => vo
         onChange={e => setLimite(Number(e.target.value))} />
     </label>
     <button type="button" disabled={ocupado} onClick={() => void verificar()}>
-      Verificar facturas sin CPE
+      Verificar facturas pendientes de CPE
     </button>
     {ocupado && <button type="button" onClick={() => { detener.current = true; }}>Pausar</button>}
     {mensaje && <span role="status">{mensaje}</span>}

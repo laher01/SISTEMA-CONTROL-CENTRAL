@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { conParametros, eliminar, enviarFormulario, enviarJson, urlArchivo, urlPdfExpediente, urlZipExpediente, useDatos } from "../api";
+import ReprocesarFactura, { ROLES_CORRECCION_CPE } from "../componentes/ReprocesarFactura";
 import { Estado, Semaforo } from "../componentes";
 import {
   ETIQUETA_ALERTA,
@@ -25,6 +26,7 @@ export default function ExpedienteDetalle({ sesion }: { sesion: { rol: string } 
   const { datos, error, cargando, recargar } = useDatos<Detalle>(`/api/v1/expedientes/${id}`);
   const { datos: capacidades } = useDatos<{ puede_retirar: boolean; puede_eliminar_definitivamente: boolean }>("/api/v1/documentos/capacidades");
   const { datos: solicitudes, recargar: recargarSolicitudes } = useDatos<SolicitudMISD[]>("/api/v1/misd/solicitudes");
+  const factura = datos?.documentos.find((documento) => documento.tipo_documento === "FACT");
   const puedeConsultarPagosDocumentales = ["ADMINISTRADOR", "USUARIO", "GESTOR"].includes(sesion.rol);
   const { datos: pagosDocumentales, recargar: recargarPagos } = useDatos<{ id: string; documento_id: string; tipo_operacion: string; numero_operacion: string | null; importe: string | null; moneda: string | null }[]>(
     puedeConsultarPagosDocumentales ? `/api/v1/pagos-documentales/por-expediente/${id}` : null,
@@ -205,6 +207,10 @@ export default function ExpedienteDetalle({ sesion }: { sesion: { rol: string } 
               : "FACT " + numeroExpediente(datos.tipo_comprobante, datos.serie, datos.correlativo_original ?? datos.correlativo)}{" "}
             <Semaforo estado={datos.estado} />
           </h2>
+          {datos.tipo_comprobante === "FACT" && factura && ROLES_CORRECCION_CPE.includes(sesion.rol) && (
+            <ReprocesarFactura key={datos.id} expedienteId={datos.id} documento={factura}
+              importe={datos.importe_total} moneda={datos.moneda} alGuardar={recargar} />
+          )}
           {puedeConsultarPagosDocumentales && <BuscarPagoExistente key={datos.id} expedienteId={datos.id} />}
           {pagosDocumentales?.length ? (
             <section className="tarjeta">

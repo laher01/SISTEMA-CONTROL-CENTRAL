@@ -1,3 +1,4 @@
+import { ROLES_CORRECCION_CPE } from "../componentes/ReprocesarFactura";
 import VerificarCpeHistorico from "../componentes/VerificarCpeHistorico";
 import CeldaCpe from "../componentes/CeldaCpe";
 import FiltroImportes, { parametrosImportes } from "../componentes/FiltroImportes";
@@ -54,6 +55,7 @@ export default function Expedientes({ sesion }: { sesion: SesionActual }) {
   const [seleccionados, setSeleccionados] = useState<Set<string>>(new Set());
   const [mensaje, setMensaje] = useState("");
   const [imprimiendo, setImprimiendo] = useState(false);
+  const [actualizacionSolicitada, setActualizacionSolicitada] = useState(false);
   const [descargando, setDescargando] = useState(false);
   const [eliminando, setEliminando] = useState(false);
 
@@ -170,9 +172,11 @@ export default function Expedientes({ sesion }: { sesion: SesionActual }) {
     (!buscar.trim() || guia.factura.toLowerCase().includes(buscar.trim().toLowerCase()) ||
       guia.emisor_ruc.includes(buscar.trim()) || guia.receptor_ruc.includes(buscar.trim()))
   );
-  const { datos: resumen, error: errorResumen, recargar: recargarResumen } = useDatos<{ total_expedientes: number; total_pen: string; total_usd: string; distribucion: FilaClasificacion[] }>(
+  const { datos: resumen, error: errorResumen, cargando: cargandoResumen, recargar: recargarResumen } = useDatos<{ total_expedientes: number; total_pen: string; total_usd: string; distribucion: FilaClasificacion[] }>(
     conParametros("/api/v1/expedientes/resumen", filtrosBase),
   );
+
+  const actualizandoLista = cargando || cargandoResumen;
 
   const cambiar = (clave: string, valor: string) => {
     const siguiente = new URLSearchParams(parametros);
@@ -322,11 +326,20 @@ export default function Expedientes({ sesion }: { sesion: SesionActual }) {
       <h2>Expedientes</h2>
           <ExportarExcel listado="expedientes" ruta={ruta} />
       <div className="acciones">
-        <button type="button" onClick={() => { recargar(); recargarResumen(); }}>
-          Actualizar expedientes y total
+        <button type="button" disabled={actualizandoLista} onClick={() => {
+          setActualizacionSolicitada(true);
+          recargar();
+          recargarResumen();
+        }}>
+          {actualizacionSolicitada && actualizandoLista ? "Actualizando…" : "Actualizar lista y totales"}
         </button>
+        {actualizacionSolicitada && !actualizandoLista && (
+          <span role="status">
+            {error || errorResumen ? "No se pudo completar la actualización." : "Lista y totales actualizados."}
+          </span>
+        )}
       </div>
-      {sesion.rol === "ADMINISTRADOR" && <VerificarCpeHistorico recargar={recargar} />}
+      {ROLES_CORRECCION_CPE.includes(sesion.rol) && <VerificarCpeHistorico recargar={recargar} />}
       <div className="filtros">
         <FiltroJerarquia sesion={sesion} responsableId={responsableId} usuarioId={usuarioId} gestorId={gestorId} cambiar={cambiar} />
         <select aria-label="Tipo de empresa" value={tipoEmpresa} onChange={(e) => cambiar("tipo_empresa", e.target.value)}>
@@ -541,7 +554,11 @@ export default function Expedientes({ sesion }: { sesion: SesionActual }) {
                   )) : <span className="tenue">Sin pago vinculado</span>}
                 </td>
                 <td className="num">{formatearMonto(e.moneda, e.importe_total)}</td>
-      <CeldaCpe estado={e.cpe_estado} />
+      <CeldaCpe estado={e.cpe_estado}>
+        {e.cpe_estado === "INVALIDO" && ROLES_CORRECCION_CPE.includes(sesion.rol) && (
+          <Link to={`/expedientes/${e.id}`}>Revisar y reprocesar</Link>
+        )}
+      </CeldaCpe>
                 <td>
                   <a href={urlPdfExpediente(e.id)} download={`expediente-${e.serie}-${e.correlativo}.pdf`}>
                     Descargar PDF

@@ -289,7 +289,12 @@ def extraer_campos(
     elif not es_cotizacion and not _total_ocr_sunat_desalineado(texto, fuente):
         # "SUB TOTAL" es una base imponible, nunca el importe final.
         # Recorremos todas las etiquetas para no quedarnos con esa primera cifra.
-        total_match = next(
+        total_match = re.search(
+            r"^[^\S\n]*IMPORTE[^\S\n]+TOTAL[^\S\n]*:[^\S\n]*"
+            r"(?:S/\.?|US\$|USD|PEN|\$)?[^\S\n]*([\d,]+\.\d{2})(?![\d.])",
+            texto,
+            re.I | re.M,
+        ) or next(
             (
                 coincidencia
                 for coincidencia in TOTAL.finditer(texto)

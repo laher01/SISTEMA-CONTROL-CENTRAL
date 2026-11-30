@@ -1741,7 +1741,7 @@ def test_retiro_protegido_rechaza_uso_y_recupera_empresa(client, session, auth_p
     assert recuperada[0]["autorizada"] is False
 
 
-def test_verificar_cpe_historico_preserva_resultados_y_exige_admin(
+def test_verificar_y_corregir_cpe_en_el_ambito_del_gestor(
     client, settings, monkeypatch, auth_prueba, session
 ):
     import httpx
@@ -1754,8 +1754,13 @@ def test_verificar_cpe_historico_preserva_resultados_y_exige_admin(
     session.commit()
 
     ruta = "/api/v1/expedientes/verificar-cpe-pendiente"
-    assert client.post(ruta).status_code == 403
-    auth_prueba.como_admin()
+    gestor = auth_prueba.contexto
+    auth_prueba.como_usuario(uuid.uuid4())
+    assert client.post(ruta).json() == {"finalizado": True}
+    correccion = f"/api/v1/expedientes/{documento['expediente_id']}/corregir-importe-cpe"
+    ajuste = {"importe_total": "1695.60", "documento_id": documento["id"]}
+    assert client.post(correccion, json=ajuste).status_code == 404
+    auth_prueba.contexto = gestor
     settings.consulta_coactiva_token = "token-prueba"
     consultados = []
 
@@ -1786,3 +1791,8 @@ def test_verificar_cpe_historico_preserva_resultados_y_exige_admin(
     }
     assert client.post(ruta).json() == {"finalizado": True}
     assert len(consultados) == 1
+    assert client.post(correccion, json=ajuste).json() == {"estado": "VALIDO", "pausa": None}
+    assert consultados[-1]["total"] == 1695.60
+    assert len(consultados) == 2
+    session.refresh(expediente)
+    assert expediente.importe_total == Decimal("1695.60")
