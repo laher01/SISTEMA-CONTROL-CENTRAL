@@ -305,7 +305,20 @@ def actualizar_fecha_inscripcion(
         )
     except ValueError:
         raise HTTPException(502, "La API devolvió una fecha de inscripción inválida.") from None
+    anterior = empresa.fecha_inscripcion
     empresa.fecha_inscripcion = fecha
+    auditoria.registrar(
+        session,
+        tenant_id,
+        "EMPRESA_FECHA_INSCRIPCION_CONSULTADA",
+        "empresa",
+        empresa.id,
+        {
+            "anterior": anterior.isoformat() if anterior else None,
+            "fecha_inscripcion": fecha.isoformat(),
+            "actor": auth.codigo,
+        },
+    )
     session.commit()
     return {"fecha_inscripcion": fecha}
 
