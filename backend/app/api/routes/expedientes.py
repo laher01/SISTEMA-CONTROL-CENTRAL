@@ -686,6 +686,7 @@ def resumen_empresas_por_rol(
                 Empresa.id,
                 Empresa.ruc,
                 Empresa.razon_social,
+                Empresa.fecha_inicio_actividades,
                 Expediente.moneda,
                 func.count(Expediente.id),
                 func.coalesce(
@@ -700,7 +701,13 @@ def resumen_empresas_por_rol(
             )
             .join(Empresa, (Empresa.id == campo) & (Empresa.tenant_id == tenant_id))
             .where(*condiciones)
-            .group_by(Empresa.id, Empresa.ruc, Empresa.razon_social, Expediente.moneda)
+            .group_by(
+                Empresa.id,
+                Empresa.ruc,
+                Empresa.razon_social,
+                Empresa.fecha_inicio_actividades,
+                Expediente.moneda,
+            )
             .order_by(Empresa.razon_social, Expediente.moneda)
         ).all()
         return [
@@ -708,11 +715,12 @@ def resumen_empresas_por_rol(
                 "empresa_id": str(eid),
                 "ruc": ruc,
                 "razon_social": nombre,
+                "fecha_inicio_actividades": fecha_inicio,
                 "moneda": divisa,
                 "expedientes": cantidad,
                 "total": str(total),
             }
-            for eid, ruc, nombre, divisa, cantidad, total in filas
+            for eid, ruc, nombre, fecha_inicio, divisa, cantidad, total in filas
         ]
 
     return {

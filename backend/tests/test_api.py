@@ -1819,3 +1819,33 @@ def test_periodo_inicial_considera_fecha_y_facturas_visibles(client, reloj, auth
     assert client.get(ruta).json() == {"mes": "2026-12"}
     reloj.hoy = date(2027, 1, 1)
     assert client.get(ruta).json() == {"mes": "2026-12"}
+
+
+def test_fecha_inicio_empresa_solo_se_actualiza_a_peticion(
+    client, session, settings, auth_prueba, monkeypatch
+):
+    subir(client, "inicio.xml", factura(numero="F001-00000997"))
+    auth_prueba.como_admin()
+    settings.consulta_coactiva_token = "token-prueba"
+    llamadas = []
+    ficha = {"fecha_inscripcion": "2020-01-05"}
+
+    def consultar(ruc, *_):
+        llamadas.append(ruc)
+        return ficha
+
+    monkeypatch.setattr("app.services.consultas_empresas.consultar_ficha", consultar)
+    resumen = "/api/v1/expedientes/resumen-empresas"
+    empresa = client.get(resumen).json()["proveedores"][0]
+    assert empresa["fecha_inicio_actividades"] is None
+    assert llamadas == []
+    ruta = f"/api/v1/empresas/{empresa['empresa_id']}/actualizar-fecha-inicio"
+    assert client.post(ruta).json() == {"fecha_inicio_actividades": None}
+    ficha["fecha_inicio_actividades"] = "07/02/2020"
+    assert client.post(ruta).json() == {"fecha_inicio_actividades": "2020-02-07"}
+    ficha.pop("fecha_inicio_actividades")
+    assert client.post(ruta).json() == {"fecha_inicio_actividades": None}
+    assert client.get(resumen).json()["proveedores"][0]["fecha_inicio_actividades"] == "2020-02-07"
+    auth_prueba.como_usuario(uuid.uuid4())
+    assert client.post(ruta).status_code == 403
+    assert llamadas == [empresa["ruc"]] * 3

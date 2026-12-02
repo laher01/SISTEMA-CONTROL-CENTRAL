@@ -77,6 +77,7 @@ class Empresa(ConId, ConTenant, ConCreacion, Base):
     __table_args__ = (UniqueConstraint("tenant_id", "ruc"),)
 
     ruc: Mapped[str] = mapped_column(String(11))
+    fecha_inicio_actividades: Mapped[date | None]
     razon_social: Mapped[str] = mapped_column(String(300))
     tipo_relacion: Mapped[str] = mapped_column(
         String(20), default="SIN_CLASIFICAR", server_default="SIN_CLASIFICAR", index=True

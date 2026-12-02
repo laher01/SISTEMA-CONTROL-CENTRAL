@@ -1,4 +1,5 @@
 import uuid
+from datetime import date, datetime
 from decimal import InvalidOperation
 from typing import Literal
 
@@ -270,6 +271,59 @@ def actualizar_configuracion_consultas(
     )
     session.commit()
     return _estado_config_consultas(config, settings.consulta_coactiva_token)
+
+
+@router.post("/{empresa_id}/actualizar-fecha-inicio")
+def actualizar_fecha_inicio(
+    empresa_id: uuid.UUID,
+    auth: OperativeAuthDep,
+    settings: SettingsDep,
+    session: SessionDep,
+    tenant_id: TenantDep,
+) -> dict[str, date | None]:
+    if auth.rol != RolMiembro.ADMINISTRADOR:
+        raise HTTPException(403, "Solo Administración puede actualizar la fecha de inicio.")
+    empresa = session.scalar(
+        select(Empresa).where(
+            Empresa.id == empresa_id,
+            Empresa.tenant_id == tenant_id,
+            Empresa.deleted_at.is_(None),
+        )
+    )
+    if empresa is None:
+        raise no_encontrado("Empresa")
+    token = settings.consulta_inicio_actividades_token
+    if token:
+        try:
+            respuesta = httpx.get(
+                f"https://api.endpoint.pe/v1/ruc/{empresa.ruc}",
+                headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+                timeout=8,
+            )
+            respuesta.raise_for_status()
+            carga = respuesta.json()
+            ficha = carga.get("data") if isinstance(carga, dict) and carga.get("success") else None
+            if not isinstance(ficha, dict) or ficha.get("ruc") != empresa.ruc:
+                raise ValueError("Ficha inválida")
+        except (httpx.HTTPError, ValueError):
+            raise HTTPException(503, "No se pudo consultar el inicio de actividades.") from None
+    else:
+        ficha = consultar_empresa("sunat", empresa.ruc, auth, settings, session, tenant_id)
+
+    valor = ficha.get("fecha_inicio_actividades")
+    if not isinstance(valor, str) or not valor.strip():
+        return {"fecha_inicio_actividades": None}
+    try:
+        fecha = (
+            datetime.strptime(valor.strip(), "%d/%m/%Y").date()
+            if "/" in valor
+            else date.fromisoformat(valor.strip())
+        )
+    except ValueError:
+        raise HTTPException(502, "La API devolvió una fecha de inicio inválida.") from None
+    empresa.fecha_inicio_actividades = fecha
+    session.commit()
+    return {"fecha_inicio_actividades": fecha}
 
 
 @router.get("/consultas/{tipo}/{ruc}")

@@ -1,13 +1,13 @@
 import { useState, type CSSProperties } from "react";
 
-import { useDatos } from "../api";
+import { enviarJson, useDatos } from "../api";
 import DocumentosEmpresa from "../componentes/DocumentosEmpresa";
-import { formatearMonto } from "../formato";
+import { formatearFecha, formatearMonto } from "../formato";
 import type { SesionActual } from "../tipos";
 
 type Fila = {
   empresa_id: string; ruc: string; razon_social: string; moneda: "PEN" | "USD";
-  expedientes: number; total: string;
+  expedientes: number; total: string; fecha_inicio_actividades: string | null;
 };
 type Resumen = { proveedores: Fila[]; clientes: Fila[] };
 type UsuarioEquipo = { id: string; codigo?: string; nombre: string };
@@ -16,6 +16,10 @@ type GestorEquipo = { id: string; usuario_id: string; codigo: string; nombre: st
 export default function ResumenEmpresas({
   rol, documentosHabilitados,
 }: { rol: SesionActual["rol"]; documentosHabilitados: boolean }) {
+  const puedeActualizarFecha = rol === "ADMINISTRADOR";
+  const [seleccionadas, setSeleccionadas] = useState<Set<string>>(new Set());
+  const [actualizando, setActualizando] = useState(false);
+  const [resultadoFechas, setResultadoFechas] = useState("");
   const esResponsable = rol === "RESPONSABLE";
   const filtrarUsuario = ["ADMINISTRADOR", "SECRETARIA", "GERENTE", "RESPONSABLE"].includes(rol);
   const filtrarGestor = filtrarUsuario || rol === "USUARIO";
@@ -49,7 +53,7 @@ export default function ResumenEmpresas({
   if (filtrarUsuario && usuario) params.set("usuario_id", usuario);
   if (filtrarGestor && gestor) params.set("gestor_id", gestor);
   const url = "/api/v1/expedientes/resumen-empresas" + (params.size ? "?" + params.toString() : "");
-  const { datos, error, cargando } = useDatos<Resumen>(url);
+  const { datos, error, cargando, recargar } = useDatos<Resumen>(url);
   const detalleParams = new URLSearchParams();
   if (empresaDetalle) detalleParams.set(empresaDetalle.pestana === "proveedores" ? "emisor_ruc" : "receptor_ruc", empresaDetalle.ruc);
   if (usuario) detalleParams.set("usuario_id", usuario);
@@ -59,6 +63,33 @@ export default function ResumenEmpresas({
   const filas = (datos?.[pestana] ?? []).filter((fila) =>
     (fila.ruc + " " + fila.razon_social).toLocaleLowerCase("es").includes(buscar.trim().toLocaleLowerCase("es")),
   );
+  const seleccionVisible = [...new Map(filas.filter((fila) => seleccionadas.has(fila.empresa_id))
+    .map((fila) => [fila.empresa_id, fila])).values()];
+
+  async function actualizarFechas(empresas: Fila[]) {
+    setActualizando(true);
+    setResultadoFechas("");
+    let actualizadas = 0;
+    let sinFecha = 0;
+    let fallo = "";
+    try {
+      for (const empresa of empresas) {
+        const respuesta = await enviarJson<{ fecha_inicio_actividades: string | null }>(
+          `/api/v1/empresas/${empresa.empresa_id}/actualizar-fecha-inicio`, "POST",
+        );
+        if (respuesta.fecha_inicio_actividades) actualizadas++;
+        else sinFecha++;
+        setResultadoFechas(`${actualizadas + sinFecha} de ${empresas.length} consultadas…`);
+      }
+    } catch (error) {
+      fallo = error instanceof Error ? error.message : "No se pudo consultar la fecha.";
+    } finally {
+      setResultadoFechas(`${actualizadas} actualizadas · ${sinFecha} sin fecha informada${fallo ? ` · ${fallo}` : ""}`);
+      setActualizando(false);
+      if (actualizadas) recargar();
+    }
+  }
+
   const empresasDistintas = new Set(filas.map((fila) => fila.empresa_id)).size;
   const expedientes = filas.reduce((total, fila) => total + fila.expedientes, 0);
   const periodo = mes || (desde || hasta ? (desde || "Inicio") + " → " + (hasta || "Hoy") : "Todo el historial");
@@ -73,9 +104,9 @@ export default function ResumenEmpresas({
     <p>Acumulados según los expedientes visibles para tu usuario y sus permisos.</p>
     <div className="acciones" role="tablist" aria-label="Empresas por función">
       <button type="button" role="tab" aria-selected={pestana === "proveedores"}
-        onClick={() => { setPestana("proveedores"); setEmpresaDetalle(null); }}>Proveedores</button>
+        onClick={() => { setPestana("proveedores"); setEmpresaDetalle(null); setSeleccionadas(new Set()); }}>Proveedores</button>
       <button type="button" role="tab" aria-selected={pestana === "clientes"}
-        onClick={() => { setPestana("clientes"); setEmpresaDetalle(null); }}>Clientes</button>
+        onClick={() => { setPestana("clientes"); setEmpresaDetalle(null); setSeleccionadas(new Set()); }}>Clientes</button>
     </div>
     {filtrarGestor && <div className="filtros">
       {filtrarUsuario && <label>{esResponsable ? "Usuario de mi equipo" : "Usuario"}
@@ -122,7 +153,14 @@ export default function ResumenEmpresas({
       <button type="button" onClick={() => { setMes(""); setDesde(""); setHasta(""); setMoneda(""); setBuscar(""); setUsuario(""); setGestor(""); }}>
         Limpiar filtros
       </button>
+      {puedeActualizarFecha && (
+        <button type="button" disabled={actualizando || seleccionVisible.length < 2}
+          onClick={() => void actualizarFechas(seleccionVisible)}>
+          Actualizar fecha seleccionados ({seleccionVisible.length})
+        </button>
+      )}
     </div>
+    {resultadoFechas && <p role="status">{resultadoFechas}</p>}
     {cargando && <p>Cargando resumen…</p>}
     {error && <p role="alert">{error}</p>}
     <div aria-label="Indicadores de resumen" style={{
@@ -140,12 +178,26 @@ export default function ResumenEmpresas({
     </div>
     <p>Los indicadores responden a los filtros de búsqueda; las monedas no se mezclan.</p>
     <div className="tabla-responsive" style={{ width: "100%", overflowX: "auto" }}><table style={{ width: "100%", minWidth: 660 }}>
-      <thead><tr><th>RUC</th><th>Empresa</th><th>Moneda</th><th>Expedientes</th><th>Total acumulado</th>{documentosHabilitados && <th>Detalle</th>}</tr></thead>
+      <thead><tr>{puedeActualizarFecha && <th>Selección</th>}<th>RUC</th><th>Fecha Inicio</th><th>Empresa</th><th>Moneda</th><th>Expedientes</th><th>Total acumulado</th>{(documentosHabilitados || puedeActualizarFecha) && <th>Detalle</th>}</tr></thead>
       <tbody>{filas.map((f) => <tr key={f.empresa_id + "-" + f.moneda}>
-        <td>{f.ruc}</td><td>{f.razon_social}</td><td>{f.moneda}</td>
+        {puedeActualizarFecha && <td><input type="checkbox" disabled={actualizando}
+          aria-label={`Seleccionar ${f.razon_social} (${f.ruc}, ${f.moneda})`}
+          checked={seleccionadas.has(f.empresa_id)} onChange={(evento) => {
+            const marcado = evento.target.checked;
+            setSeleccionadas((actual) => {
+              const siguiente = new Set(actual);
+              if (marcado) siguiente.add(f.empresa_id);
+              else siguiente.delete(f.empresa_id);
+              return siguiente;
+            });
+          }} /></td>}
+        <td>{f.ruc}</td><td>{f.fecha_inicio_actividades ? formatearFecha(f.fecha_inicio_actividades) : "—"}</td><td>{f.razon_social}</td><td>{f.moneda}</td>
         <td>{f.expedientes}</td><td>{formatearMonto(f.moneda, Number(f.total))}</td>
-        {documentosHabilitados && <td><button type="button" onClick={() => setEmpresaDetalle({ ruc: f.ruc, nombre: f.razon_social, pestana })}>Ver documentos</button></td>}
-      </tr>)}{!filas.length && <tr><td colSpan={documentosHabilitados ? 6 : 5}>No hay empresas para los filtros seleccionados.</td></tr>}</tbody>
+        {(documentosHabilitados || puedeActualizarFecha) && <td>{documentosHabilitados && <button type="button" onClick={() => setEmpresaDetalle({ ruc: f.ruc, nombre: f.razon_social, pestana })}>Ver documentos</button>}{" "}
+          {puedeActualizarFecha && <button type="button" disabled={actualizando}
+            onClick={() => void actualizarFechas([f])}>Actualizar fecha</button>}
+        </td>}
+      </tr>)}{!filas.length && <tr><td colSpan={puedeActualizarFecha ? 8 : documentosHabilitados ? 7 : 6}>No hay empresas para los filtros seleccionados.</td></tr>}</tbody>
     </table></div>
     {documentosHabilitados && empresaDetalle && (
       <DocumentosEmpresa
