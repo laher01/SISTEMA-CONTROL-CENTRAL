@@ -39,7 +39,6 @@ class Settings(BaseSettings):
     microsoft_oauth_redirect_uri: str | None = None
     consultas_empresas_encryption_key: str | None = None
     consulta_coactiva_token: str | None = None
-    consulta_inicio_actividades_token: str | None = None
     nexus_ruc_url_template: str | None = None
     nexus_ruc_token: str | None = None
     nexus_search_url: str | None = None

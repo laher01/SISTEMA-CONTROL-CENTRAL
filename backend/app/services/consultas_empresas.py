@@ -96,7 +96,6 @@ def consultar_ficha(
             "tipo_contribuyente",
             "actividades_economicas",
             "fecha_inscripcion",
-            "fecha_inicio_actividades",
         )
     )
     if not domicilio and str(datos.get("ruc")) != ruc:

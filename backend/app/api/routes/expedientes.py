@@ -686,7 +686,7 @@ def resumen_empresas_por_rol(
                 Empresa.id,
                 Empresa.ruc,
                 Empresa.razon_social,
-                Empresa.fecha_inicio_actividades,
+                Empresa.fecha_inscripcion,
                 Expediente.moneda,
                 func.count(Expediente.id),
                 func.coalesce(
@@ -705,7 +705,7 @@ def resumen_empresas_por_rol(
                 Empresa.id,
                 Empresa.ruc,
                 Empresa.razon_social,
-                Empresa.fecha_inicio_actividades,
+                Empresa.fecha_inscripcion,
                 Expediente.moneda,
             )
             .order_by(Empresa.razon_social, Expediente.moneda)
@@ -715,7 +715,7 @@ def resumen_empresas_por_rol(
                 "empresa_id": str(eid),
                 "ruc": ruc,
                 "razon_social": nombre,
-                "fecha_inicio_actividades": fecha_inicio,
+                "fecha_inscripcion": fecha_inicio,
                 "moneda": divisa,
                 "expedientes": cantidad,
                 "total": str(total),

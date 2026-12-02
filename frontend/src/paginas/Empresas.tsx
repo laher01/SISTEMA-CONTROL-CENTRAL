@@ -1,3 +1,4 @@
+import { formatearFecha } from "../formato";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -56,6 +57,8 @@ export default function Empresas({ sesion }: { sesion: SesionActual }) {
   const [operando, setOperando] = useState(false);
   const [mensaje, setMensaje] = useState("");
   const [errorCambio, setErrorCambio] = useState("");
+  const [fechaEditada, setFechaEditada] = useState<{ id: string; valor: string } | null>(null);
+  const [guardandoFecha, setGuardandoFecha] = useState(false);
   const [editandoRazonId, setEditandoRazonId] = useState<string | null>(null);
   const [razonEditada, setRazonEditada] = useState("");
   const [orden, setOrden] = useState<OrdenEmpresas>("ruc");
@@ -193,6 +196,23 @@ export default function Empresas({ sesion }: { sesion: SesionActual }) {
       recargar();
     } catch (e) {
       setErrorCambio(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const guardarFechaInscripcion = async () => {
+    if (!fechaEditada || guardandoFecha) return;
+    setGuardandoFecha(true);
+    setErrorCambio("");
+    try {
+      await enviarJson<Empresa>(`/api/v1/empresas/${fechaEditada.id}`, "PATCH", {
+        fecha_inscripcion: fechaEditada.valor || null,
+      });
+      setFechaEditada(null);
+      recargar();
+    } catch (e) {
+      setErrorCambio(e instanceof Error ? e.message : String(e));
+    } finally {
+      setGuardandoFecha(false);
     }
   };
 
@@ -334,6 +354,7 @@ export default function Empresas({ sesion }: { sesion: SesionActual }) {
               {puedeEliminar && <th scope="col">{pestana === "PROVEEDORES" ? "Acciones del proveedor" : "Retiro"}</th>}
               {encabezadoOrdenable("RUC", "ruc")}
               {encabezadoOrdenable("Razón social", "razon_social")}
+              <th>Fecha de inscripción</th>
               {encabezadoOrdenable("Usuario", "usuario")}
               {esProveedor && encabezadoOrdenable("Tipo proveedor", "tipo")}
               {encabezadoOrdenable("Autorizada", "autorizada")}
@@ -412,6 +433,29 @@ export default function Empresas({ sesion }: { sesion: SesionActual }) {
                         {!empresa.clasificacion_proveedor && (empresa.tipo_relacion === "PROVEEDOR" || empresa.tipo_relacion === "AMBOS" || empresa.tipo_relacion === "SIN_CLASIFICAR") && <span className="etiqueta">Sin clasificar</span>}
                         {empresa.tipo_relacion === "AMBOS" && (
                           <span className="etiqueta">Proveedor y cliente</span>
+                        )}
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    {sesion.rol === "ADMINISTRADOR" && fechaEditada?.id === empresa.id ? (
+                      <>
+                        <input type="date" aria-label={`Fecha de inscripción de ${empresa.ruc}`}
+                          value={fechaEditada.valor} disabled={guardandoFecha}
+                          onChange={(evento) => setFechaEditada({ id: empresa.id, valor: evento.target.value })} />
+                        <button type="button" disabled={guardandoFecha}
+                          onClick={() => void guardarFechaInscripcion()}>Guardar</button>
+                        <button type="button" disabled={guardandoFecha}
+                          onClick={() => setFechaEditada(null)}>Cancelar</button>
+                      </>
+                    ) : (
+                      <>
+                        {empresa.fecha_inscripcion ? formatearFecha(empresa.fecha_inscripcion) : "—"}
+                        {sesion.rol === "ADMINISTRADOR" && (
+                          <button type="button" disabled={guardandoFecha}
+                            onClick={() => setFechaEditada({ id: empresa.id, valor: empresa.fecha_inscripcion ?? "" })}>
+                            {empresa.fecha_inscripcion ? "Editar fecha" : "Ingresar fecha"}
+                          </button>
                         )}
                       </>
                     )}

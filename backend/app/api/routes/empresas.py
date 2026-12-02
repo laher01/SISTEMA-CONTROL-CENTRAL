@@ -273,8 +273,8 @@ def actualizar_configuracion_consultas(
     return _estado_config_consultas(config, settings.consulta_coactiva_token)
 
 
-@router.post("/{empresa_id}/actualizar-fecha-inicio")
-def actualizar_fecha_inicio(
+@router.post("/{empresa_id}/actualizar-fecha-inscripcion")
+def actualizar_fecha_inscripcion(
     empresa_id: uuid.UUID,
     auth: OperativeAuthDep,
     settings: SettingsDep,
@@ -282,7 +282,7 @@ def actualizar_fecha_inicio(
     tenant_id: TenantDep,
 ) -> dict[str, date | None]:
     if auth.rol != RolMiembro.ADMINISTRADOR:
-        raise HTTPException(403, "Solo Administración puede actualizar la fecha de inicio.")
+        raise HTTPException(403, "Solo Administración puede actualizar la fecha de inscripción.")
     empresa = session.scalar(
         select(Empresa).where(
             Empresa.id == empresa_id,
@@ -292,27 +292,11 @@ def actualizar_fecha_inicio(
     )
     if empresa is None:
         raise no_encontrado("Empresa")
-    token = settings.consulta_inicio_actividades_token
-    if token:
-        try:
-            respuesta = httpx.get(
-                f"https://api.endpoint.pe/v1/ruc/{empresa.ruc}",
-                headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
-                timeout=8,
-            )
-            respuesta.raise_for_status()
-            carga = respuesta.json()
-            ficha = carga.get("data") if isinstance(carga, dict) and carga.get("success") else None
-            if not isinstance(ficha, dict) or ficha.get("ruc") != empresa.ruc:
-                raise ValueError("Ficha inválida")
-        except (httpx.HTTPError, ValueError):
-            raise HTTPException(503, "No se pudo consultar el inicio de actividades.") from None
-    else:
-        ficha = consultar_empresa("sunat", empresa.ruc, auth, settings, session, tenant_id)
+    ficha = consultar_empresa("sunat", empresa.ruc, auth, settings, session, tenant_id)
 
-    valor = ficha.get("fecha_inicio_actividades")
+    valor = ficha.get("fecha_inscripcion")
     if not isinstance(valor, str) or not valor.strip():
-        return {"fecha_inicio_actividades": None}
+        return {"fecha_inscripcion": None}
     try:
         fecha = (
             datetime.strptime(valor.strip(), "%d/%m/%Y").date()
@@ -320,10 +304,10 @@ def actualizar_fecha_inicio(
             else date.fromisoformat(valor.strip())
         )
     except ValueError:
-        raise HTTPException(502, "La API devolvió una fecha de inicio inválida.") from None
-    empresa.fecha_inicio_actividades = fecha
+        raise HTTPException(502, "La API devolvió una fecha de inscripción inválida.") from None
+    empresa.fecha_inscripcion = fecha
     session.commit()
-    return {"fecha_inicio_actividades": fecha}
+    return {"fecha_inscripcion": fecha}
 
 
 @router.get("/consultas/{tipo}/{ruc}")
@@ -539,6 +523,8 @@ def actualizar(
         RolMiembro.GERENTE,
     ):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "No tiene permiso para modificar Empresas")
+    if "fecha_inscripcion" in datos.model_fields_set and auth.rol != RolMiembro.ADMINISTRADOR:
+        raise HTTPException(403, "Solo Administración puede editar la fecha de inscripción.")
     consulta_empresa = select(Empresa).where(
         Empresa.id == empresa_id, Empresa.tenant_id == tenant_id, Empresa.deleted_at.is_(None)
     )
@@ -599,7 +585,11 @@ def actualizar(
                     status.HTTP_409_CONFLICT,
                     "Ya existe una empresa registrada con ese RUC",
                 )
+        if nuevo_ruc != empresa.ruc:
+            empresa.fecha_inscripcion = None
         empresa.ruc = nuevo_ruc
+    if "fecha_inscripcion" in datos.model_fields_set:
+        empresa.fecha_inscripcion = datos.fecha_inscripcion
     if datos.razon_social is not None:
         empresa.razon_social = datos.razon_social.strip()
     if datos.tipo_relacion is not None:
@@ -615,7 +605,9 @@ def actualizar(
     if datos.agente_retencion is not None:
         empresa.agente_retencion = datos.agente_retencion
 
-    cambios: dict[str, object] = datos.model_dump(exclude_unset=True, exclude_none=True)
+    cambios: dict[str, object] = datos.model_dump(
+        mode="json", exclude_unset=True, exclude_none=True
+    )
     auditoria.registrar(
         session,
         tenant_id,

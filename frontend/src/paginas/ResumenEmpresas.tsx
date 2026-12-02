@@ -7,7 +7,7 @@ import type { SesionActual } from "../tipos";
 
 type Fila = {
   empresa_id: string; ruc: string; razon_social: string; moneda: "PEN" | "USD";
-  expedientes: number; total: string; fecha_inicio_actividades: string | null;
+  expedientes: number; total: string; fecha_inscripcion: string | null;
 };
 type Resumen = { proveedores: Fila[]; clientes: Fila[] };
 type UsuarioEquipo = { id: string; codigo?: string; nombre: string };
@@ -74,10 +74,10 @@ export default function ResumenEmpresas({
     let fallo = "";
     try {
       for (const empresa of empresas) {
-        const respuesta = await enviarJson<{ fecha_inicio_actividades: string | null }>(
-          `/api/v1/empresas/${empresa.empresa_id}/actualizar-fecha-inicio`, "POST",
+        const respuesta = await enviarJson<{ fecha_inscripcion: string | null }>(
+          `/api/v1/empresas/${empresa.empresa_id}/actualizar-fecha-inscripcion`, "POST",
         );
-        if (respuesta.fecha_inicio_actividades) actualizadas++;
+        if (respuesta.fecha_inscripcion) actualizadas++;
         else sinFecha++;
         setResultadoFechas(`${actualizadas + sinFecha} de ${empresas.length} consultadas…`);
       }
@@ -178,7 +178,7 @@ export default function ResumenEmpresas({
     </div>
     <p>Los indicadores responden a los filtros de búsqueda; las monedas no se mezclan.</p>
     <div className="tabla-responsive" style={{ width: "100%", overflowX: "auto" }}><table style={{ width: "100%", minWidth: 660 }}>
-      <thead><tr>{puedeActualizarFecha && <th>Selección</th>}<th>RUC</th><th>Fecha Inicio</th><th>Empresa</th><th>Moneda</th><th>Expedientes</th><th>Total acumulado</th>{(documentosHabilitados || puedeActualizarFecha) && <th>Detalle</th>}</tr></thead>
+      <thead><tr>{puedeActualizarFecha && <th>Selección</th>}<th>RUC</th><th>Fecha de inscripción</th><th>Empresa</th><th>Moneda</th><th>Expedientes</th><th>Total acumulado</th>{(documentosHabilitados || puedeActualizarFecha) && <th>Detalle</th>}</tr></thead>
       <tbody>{filas.map((f) => <tr key={f.empresa_id + "-" + f.moneda}>
         {puedeActualizarFecha && <td><input type="checkbox" disabled={actualizando}
           aria-label={`Seleccionar ${f.razon_social} (${f.ruc}, ${f.moneda})`}
@@ -191,7 +191,7 @@ export default function ResumenEmpresas({
               return siguiente;
             });
           }} /></td>}
-        <td>{f.ruc}</td><td>{f.fecha_inicio_actividades ? formatearFecha(f.fecha_inicio_actividades) : "—"}</td><td>{f.razon_social}</td><td>{f.moneda}</td>
+        <td>{f.ruc}</td><td>{f.fecha_inscripcion ? formatearFecha(f.fecha_inscripcion) : "—"}</td><td>{f.razon_social}</td><td>{f.moneda}</td>
         <td>{f.expedientes}</td><td>{formatearMonto(f.moneda, Number(f.total))}</td>
         {(documentosHabilitados || puedeActualizarFecha) && <td>{documentosHabilitados && <button type="button" onClick={() => setEmpresaDetalle({ ruc: f.ruc, nombre: f.razon_social, pestana })}>Ver documentos</button>}{" "}
           {puedeActualizarFecha && <button type="button" disabled={actualizando}

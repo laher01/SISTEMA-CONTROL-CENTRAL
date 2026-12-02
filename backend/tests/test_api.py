@@ -1,6 +1,7 @@
 import io
 import shutil
 import uuid
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -1821,14 +1822,14 @@ def test_periodo_inicial_considera_fecha_y_facturas_visibles(client, reloj, auth
     assert client.get(ruta).json() == {"mes": "2026-12"}
 
 
-def test_fecha_inicio_empresa_solo_se_actualiza_a_peticion(
-    client, session, settings, auth_prueba, monkeypatch
+def test_fecha_inscripcion_empresa_consultada_y_editada_por_admin(
+    client, settings, auth_prueba, monkeypatch
 ):
-    subir(client, "inicio.xml", factura(numero="F001-00000997"))
+    subir(client, "inscripcion.xml", factura(numero="F001-00000997"))
     auth_prueba.como_admin()
     settings.consulta_coactiva_token = "token-prueba"
     llamadas = []
-    ficha = {"fecha_inscripcion": "2020-01-05"}
+    ficha = {"fecha_inicio_actividades": "2020-01-05"}
 
     def consultar(ruc, *_):
         llamadas.append(ruc)
@@ -1837,15 +1838,25 @@ def test_fecha_inicio_empresa_solo_se_actualiza_a_peticion(
     monkeypatch.setattr("app.services.consultas_empresas.consultar_ficha", consultar)
     resumen = "/api/v1/expedientes/resumen-empresas"
     empresa = client.get(resumen).json()["proveedores"][0]
-    assert empresa["fecha_inicio_actividades"] is None
+    assert empresa["fecha_inscripcion"] is None
     assert llamadas == []
-    ruta = f"/api/v1/empresas/{empresa['empresa_id']}/actualizar-fecha-inicio"
-    assert client.post(ruta).json() == {"fecha_inicio_actividades": None}
-    ficha["fecha_inicio_actividades"] = "07/02/2020"
-    assert client.post(ruta).json() == {"fecha_inicio_actividades": "2020-02-07"}
-    ficha.pop("fecha_inicio_actividades")
-    assert client.post(ruta).json() == {"fecha_inicio_actividades": None}
-    assert client.get(resumen).json()["proveedores"][0]["fecha_inicio_actividades"] == "2020-02-07"
-    auth_prueba.como_usuario(uuid.uuid4())
-    assert client.post(ruta).status_code == 403
-    assert llamadas == [empresa["ruc"]] * 3
+    ruta = f"/api/v1/empresas/{empresa['empresa_id']}"
+    consulta = f"{ruta}/actualizar-fecha-inscripcion"
+    assert client.post(consulta).json() == {"fecha_inscripcion": None}
+    ficha["fecha_inscripcion"] = "07/02/2020"
+    assert client.post(consulta).json() == {"fecha_inscripcion": "2020-02-07"}
+    assert (
+        client.patch(ruta, json={"fecha_inscripcion": "2019-04-09"}).json()["fecha_inscripcion"]
+        == "2019-04-09"
+    )
+    auth_prueba.contexto = replace(auth_prueba.contexto, rol="SECRETARIA")
+    assert client.patch(ruta, json={"fecha_inscripcion": None}).status_code == 403
+    assert client.post(consulta).status_code == 403
+    assert (
+        client.get("/api/v1/empresas", params={"ruc": empresa["ruc"]}).json()[0][
+            "fecha_inscripcion"
+        ]
+        == "2019-04-09"
+    )
+    assert client.get(resumen).json()["proveedores"][0]["fecha_inscripcion"] == "2019-04-09"
+    assert llamadas == [empresa["ruc"]] * 2
