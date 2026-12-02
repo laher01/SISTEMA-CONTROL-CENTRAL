@@ -1,4 +1,5 @@
 import uuid
+from datetime import date, datetime
 from decimal import InvalidOperation
 from typing import Literal
 
@@ -272,6 +273,56 @@ def actualizar_configuracion_consultas(
     return _estado_config_consultas(config, settings.consulta_coactiva_token)
 
 
+@router.post("/{empresa_id}/actualizar-fecha-inscripcion")
+def actualizar_fecha_inscripcion(
+    empresa_id: uuid.UUID,
+    auth: OperativeAuthDep,
+    settings: SettingsDep,
+    session: SessionDep,
+    tenant_id: TenantDep,
+) -> dict[str, date | None]:
+    if auth.rol != RolMiembro.ADMINISTRADOR:
+        raise HTTPException(403, "Solo Administración puede actualizar la fecha de inscripción.")
+    empresa = session.scalar(
+        select(Empresa).where(
+            Empresa.id == empresa_id,
+            Empresa.tenant_id == tenant_id,
+            Empresa.deleted_at.is_(None),
+        )
+    )
+    if empresa is None:
+        raise no_encontrado("Empresa")
+    ficha = consultar_empresa("sunat", empresa.ruc, auth, settings, session, tenant_id)
+
+    valor = ficha.get("fecha_inscripcion")
+    if not isinstance(valor, str) or not valor.strip():
+        return {"fecha_inscripcion": None}
+    try:
+        fecha = (
+            datetime.strptime(valor.strip(), "%d/%m/%Y").date()
+            if "/" in valor
+            else date.fromisoformat(valor.strip())
+        )
+    except ValueError:
+        raise HTTPException(502, "La API devolvió una fecha de inscripción inválida.") from None
+    anterior = empresa.fecha_inscripcion
+    empresa.fecha_inscripcion = fecha
+    auditoria.registrar(
+        session,
+        tenant_id,
+        "EMPRESA_FECHA_INSCRIPCION_CONSULTADA",
+        "empresa",
+        empresa.id,
+        {
+            "anterior": anterior.isoformat() if anterior else None,
+            "fecha_inscripcion": fecha.isoformat(),
+            "actor": auth.codigo,
+        },
+    )
+    session.commit()
+    return {"fecha_inscripcion": fecha}
+
+
 @router.get("/consultas/{tipo}/{ruc}")
 def consultar_empresa(
     tipo: Literal["coactiva", "ssco", "domicilio", "sunat"],
@@ -485,6 +536,8 @@ def actualizar(
         RolMiembro.GERENTE,
     ):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "No tiene permiso para modificar Empresas")
+    if "fecha_inscripcion" in datos.model_fields_set and auth.rol != RolMiembro.ADMINISTRADOR:
+        raise HTTPException(403, "Solo Administración puede editar la fecha de inscripción.")
     consulta_empresa = select(Empresa).where(
         Empresa.id == empresa_id, Empresa.tenant_id == tenant_id, Empresa.deleted_at.is_(None)
     )
@@ -545,7 +598,11 @@ def actualizar(
                     status.HTTP_409_CONFLICT,
                     "Ya existe una empresa registrada con ese RUC",
                 )
+        if nuevo_ruc != empresa.ruc:
+            empresa.fecha_inscripcion = None
         empresa.ruc = nuevo_ruc
+    if "fecha_inscripcion" in datos.model_fields_set:
+        empresa.fecha_inscripcion = datos.fecha_inscripcion
     if datos.razon_social is not None:
         empresa.razon_social = datos.razon_social.strip()
     if datos.tipo_relacion is not None:
@@ -561,7 +618,9 @@ def actualizar(
     if datos.agente_retencion is not None:
         empresa.agente_retencion = datos.agente_retencion
 
-    cambios: dict[str, object] = datos.model_dump(exclude_unset=True, exclude_none=True)
+    cambios: dict[str, object] = datos.model_dump(
+        mode="json", exclude_unset=True, exclude_none=True
+    )
     auditoria.registrar(
         session,
         tenant_id,

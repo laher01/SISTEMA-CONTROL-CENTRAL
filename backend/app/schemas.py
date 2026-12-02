@@ -32,6 +32,7 @@ ClasificacionProveedor = Literal["A", "B"]
 
 
 class EmpresaOut(Orm):
+    fecha_inscripcion: date | None = None
     id: uuid.UUID
     ruc: str
     razon_social: str
@@ -54,6 +55,7 @@ class EmpresaListadoOut(EmpresaOut):
 
 
 class EmpresaActualizar(BaseModel):
+    fecha_inscripcion: date | None = None
     ruc: Ruc | None = None
     razon_social: str | None = Field(default=None, min_length=1, max_length=300)
     tipo_relacion: TipoRelacionEmpresa | None = None

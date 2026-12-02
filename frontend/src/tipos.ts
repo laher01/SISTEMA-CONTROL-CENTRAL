@@ -49,6 +49,7 @@ export interface EmpresaUsuario {
 }
 
 export interface Empresa {
+  fecha_inscripcion?: string | null;
   id: string;
   ruc: string;
   razon_social: string;
