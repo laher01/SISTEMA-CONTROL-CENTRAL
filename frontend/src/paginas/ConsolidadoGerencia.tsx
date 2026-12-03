@@ -3,7 +3,7 @@ import { useState } from "react";
 import { conParametros, useDatos } from "../api";
 import { formatearMonto } from "../formato";
 
-type Fila = { id: string; codigo: string; nombre: string; registros: number; monto: string };
+type Fila = { id: string; codigo: string; nombre: string; registros: number; monto: string; monto_tipo_a: string; monto_tipo_b: string };
 type Resumen = { total: string; filas: Fila[] };
 type Moneda = "PEN" | "USD";
 
@@ -30,7 +30,7 @@ export default function ConsolidadoGerencia() {
   const anteriorGlobal = useDatos<Resumen>(conParametros("/api/v1/pagos/consolidado", { ...anterior, moneda, agrupar: grupo }));
   return <section>
     <h3>Consolidado de compras</h3>
-    <p className="tenue">Montos brutos de expedientes registrados. No representan pagos o cobros confirmados.</p>
+    <p className="tenue">Montos brutos de expedientes registrados. El total incluye los expedientes de proveedores sin clasificación.</p>
     <div className="acciones">
       <button className={grupo === "CLIENTE" ? "activo" : undefined} onClick={() => setGrupo("CLIENTE")}>Por clientes / receptores</button>
       <button className={grupo === "RESPONSABLE" ? "activo" : undefined} onClick={() => setGrupo("RESPONSABLE")}>Por responsables</button>
@@ -53,9 +53,12 @@ export default function ConsolidadoGerencia() {
     {rangoValido && resumen.error && <p className="error">{resumen.error}</p>}
     {rangoValido && !resumen.cargando && !resumen.error && resumen.datos && resumen.datos.filas.length === 0 && <p className="tenue">No hay expedientes registrados para el periodo y la agrupación seleccionados.</p>}
     <div className="tabla-responsive"><table><thead><tr>
-      <th>{grupo === "CLIENTE" ? "Cliente receptor" : "Responsable"}</th><th>Registros</th><th className="num">Producción del periodo</th>
+      <th>{grupo === "CLIENTE" ? "Cliente receptor" : "Responsable"}</th><th>Registros</th><th className="num">Tipo A</th><th className="num">Tipo B</th><th className="num">Producción del periodo</th>
     </tr></thead><tbody>{(rangoValido ? (resumen.datos?.filas ?? []) : []).map(f => <tr key={f.id}>
-      <td>{f.codigo} · {f.nombre}</td><td>{f.registros}</td><td className="num">{formatearMonto(moneda, f.monto)}</td>
+      <td>{f.codigo} · {f.nombre}</td><td>{f.registros}</td>
+      <td className="num">{formatearMonto(moneda, f.monto_tipo_a)}</td>
+      <td className="num">{formatearMonto(moneda, f.monto_tipo_b)}</td>
+      <td className="num">{formatearMonto(moneda, f.monto)}</td>
     </tr>)}</tbody></table></div>
   </section>;
 }

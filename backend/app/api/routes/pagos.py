@@ -340,6 +340,14 @@ def consolidado_compras(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Rango inválido")
     if moneda not in ("PEN", "USD") or agrupar not in ("CLIENTE", "RESPONSABLE"):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Filtros inválidos")
+    monto_tipo_a, monto_tipo_b = (
+        func.sum(Expediente.importe_total).filter(
+            Expediente.emisor.has(
+                (Empresa.tenant_id == tenant_id) & (Empresa.clasificacion_proveedor == tipo)
+            )
+        )
+        for tipo in ("A", "B")
+    )
     if agrupar == "CLIENTE":
         consulta = (
             select(
@@ -348,6 +356,8 @@ def consolidado_compras(
                 Empresa.razon_social,
                 func.count(Expediente.id),
                 func.sum(Expediente.importe_total),
+                monto_tipo_a,
+                monto_tipo_b,
             )
             .join(Empresa, Expediente.receptor_id == Empresa.id)
             .where(
@@ -369,6 +379,8 @@ def consolidado_compras(
                 Miembro.nombre,
                 func.count(Expediente.id),
                 func.sum(Expediente.importe_total),
+                monto_tipo_a,
+                monto_tipo_b,
             )
             .join(Miembro, Expediente.usuario_id == Miembro.id)
             .where(
@@ -392,6 +404,8 @@ def consolidado_compras(
                 responsable.c.nombre,
                 func.count(Expediente.id),
                 func.sum(Expediente.importe_total),
+                monto_tipo_a,
+                monto_tipo_b,
             )
             .where(
                 responsable.c.tenant_id == tenant_id,
@@ -409,8 +423,10 @@ def consolidado_compras(
             "nombre": nombre,
             "registros": cantidad,
             "monto": str(monto or 0),
+            "monto_tipo_a": str(tipo_a or 0),
+            "monto_tipo_b": str(tipo_b or 0),
         }
-        for id_, codigo, nombre, cantidad, monto in session.execute(consulta)
+        for id_, codigo, nombre, cantidad, monto, tipo_a, tipo_b in session.execute(consulta)
     ]
     if agrupar == "RESPONSABLE" and auth.rol == RolMiembro.GERENTE and auth.codigo == "GRTEGLOBAL":
         # Facturas sin Usuario o Responsable también forman parte del consolidado,
@@ -419,6 +435,8 @@ def consolidado_compras(
             select(
                 func.count(Expediente.id),
                 func.coalesce(func.sum(Expediente.importe_total), 0),
+                monto_tipo_a,
+                monto_tipo_b,
             )
             .outerjoin(Miembro, Expediente.usuario_id == Miembro.id)
             .where(
@@ -432,13 +450,16 @@ def consolidado_compras(
             )
         ).one()
         if sin_responsable[0]:
+            cantidad, monto, tipo_a, tipo_b = sin_responsable
             filas.append(
                 {
                     "id": "sin-responsable",
                     "codigo": "PENDIENTE",
                     "nombre": "Expedientes sin Responsable identificado",
-                    "registros": sin_responsable[0],
-                    "monto": str(sin_responsable[1]),
+                    "registros": cantidad,
+                    "monto": str(monto),
+                    "monto_tipo_a": str(tipo_a or 0),
+                    "monto_tipo_b": str(tipo_b or 0),
                 }
             )
     return {

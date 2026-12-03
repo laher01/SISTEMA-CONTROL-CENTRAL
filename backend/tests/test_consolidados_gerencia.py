@@ -24,7 +24,17 @@ def test_consolidado_clientes_y_responsables(
     cliente_b = Empresa(
         tenant_id=tenant_id, ruc="20524011353", razon_social="Cliente B", tipo_relacion="CLIENTE"
     )
-    session.add_all([responsable, usuario, cliente_a, cliente_b])
+    proveedores = [
+        Empresa(
+            tenant_id=tenant_id,
+            ruc=ruc,
+            razon_social=f"Proveedor {tipo}",
+            tipo_relacion="PROVEEDOR",
+            clasificacion_proveedor=tipo,
+        )
+        for ruc, tipo in (("20538821376", "A"), ("20538821377", "B"))
+    ]
+    session.add_all([responsable, usuario, cliente_a, cliente_b, *proveedores])
     session.flush()
     usuario.responsable_id = responsable.id
     for i, (receptor, monto, fecha) in enumerate(
@@ -38,7 +48,7 @@ def test_consolidado_clientes_y_responsables(
         session.add(
             Expediente(
                 tenant_id=tenant_id,
-                emisor_id=cliente_a.id,
+                emisor_id=proveedores[i % 2].id if i != 2 else cliente_a.id,
                 receptor_id=receptor.id,
                 tipo_comprobante="FACT",
                 serie="F001",
@@ -58,9 +68,17 @@ def test_consolidado_clientes_y_responsables(
     clientes = client.get(url, params={**params, "agrupar": "CLIENTE"})
     assert clientes.status_code == 200, clientes.text
     assert Decimal(clientes.json()["total"]) == Decimal("450.00")
-    assert len(clientes.json()["filas"]) == 2
+    filas = {f["id"]: f for f in clientes.json()["filas"]}
+    assert len(filas) == 2
+    assert Decimal(filas[str(cliente_a.id)]["monto_tipo_a"]) == Decimal("100.00")
+    assert Decimal(filas[str(cliente_a.id)]["monto_tipo_b"]) == Decimal("150.00")
+    assert Decimal(filas[str(cliente_b.id)]["monto"]) == Decimal("200.00")
+    assert Decimal(filas[str(cliente_b.id)]["monto_tipo_a"]) == 0
+    assert Decimal(filas[str(cliente_b.id)]["monto_tipo_b"]) == 0
     responsables = client.get(url, params={**params, "agrupar": "RESPONSABLE"})
     assert responsables.status_code == 200, responsables.text
     assert Decimal(responsables.json()["total"]) == Decimal("450.00")
     assert len(responsables.json()["filas"]) == 1
     assert responsables.json()["filas"][0]["registros"] == 3
+    assert Decimal(responsables.json()["filas"][0]["monto_tipo_a"]) == Decimal("100.00")
+    assert Decimal(responsables.json()["filas"][0]["monto_tipo_b"]) == Decimal("150.00")
