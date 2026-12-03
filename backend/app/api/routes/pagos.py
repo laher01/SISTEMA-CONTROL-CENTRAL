@@ -379,6 +379,8 @@ def consolidado_compras(
                 Miembro.nombre,
                 func.count(Expediente.id),
                 func.sum(Expediente.importe_total),
+                monto_tipo_a,
+                monto_tipo_b,
             )
             .join(Miembro, Expediente.usuario_id == Miembro.id)
             .where(
