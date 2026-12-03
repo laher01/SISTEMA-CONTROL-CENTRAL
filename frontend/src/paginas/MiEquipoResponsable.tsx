@@ -1,3 +1,4 @@
+import { TablaProduccion, TarjetasProduccion, usePeriodoPedidos, useProduccionPedidos } from "./ProduccionPedidos";
 import { useState } from "react";
 
 import { eliminar, enviarJson, useDatos } from "../api";
@@ -59,10 +60,6 @@ interface CobrosEquipo {
 }
 type Pestana = "USUARIOS" | "PEDIDOS" | "COBROS" | "PAGOS";
 type SubpestanaCobro = "PROVEEDORES" | "CLIENTES" | "USUARIOS";
-
-const formatoMesPedido = new Intl.DateTimeFormat("es-PE", {
-  month: "long", year: "numeric", timeZone: "UTC",
-});
 
 export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?: Pestana }) {
   const pestana = inicial;
@@ -261,10 +258,11 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
   const nombreUsuario = (id: string) =>
     equipo?.usuarios.find((u) => u.id === id)?.codigo ?? "Usuario";
   const pedidosMoneda = (equipo?.pedidos ?? []).filter((p) => p.moneda === moneda);
-  const mesesPedido = [...new Set(pedidosMoneda.map((p) => p.periodo.slice(0, 7)))];
-  const mesVisible = mesesPedido.includes(mesPedido) ? mesPedido : (mesesPedido[0] ?? "");
+  const periodo = usePeriodoPedidos(pestana === "PEDIDOS");
+  const mesVisible = mesPedido || periodo.datos?.mes || "";
+  const produccion = useProduccionPedidos(mesVisible, moneda, pestana === "PEDIDOS");
   const pedidos = pedidosMoneda
-    .filter((p) => p.periodo.startsWith(mesVisible))
+    .filter((p) => mesVisible && p.periodo.startsWith(mesVisible))
     .sort((a, b) => a.cliente.localeCompare(b.cliente, "es-PE") || a.ruc.localeCompare(b.ruc));
   const detallePedidos = pedidos.map((pedido) => {
     const asignado = new Map<string, number>();
@@ -303,11 +301,7 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
   const pedidosVigentes = pedidos.filter((p) => p.estado !== "CANCELADO");
   const pagos = (equipo?.pagos ?? []).filter((p) => p.moneda === moneda);
   const sumar = (valores: string[]) => valores.reduce((a, n) => a + Number(n), 0);
-  const acumuladoMes = sumar(pedidosVigentes.map((p) => p.monto_ejecutado));
-  const acumuladoTipoA = sumar(pedidosVigentes.map((p) => p.monto_tipo_a));
-  const acumuladoTipoB = sumar(pedidosVigentes.map((p) => p.monto_tipo_b));
-  const acumuladoTipoAB = acumuladoTipoA + acumuladoTipoB;
-  const acumuladoSinTipo = Math.round((acumuladoMes - acumuladoTipoAB) * 100) / 100;
+
   return (
     <>
       <h2>Mi equipo — Responsable</h2>
@@ -317,20 +311,14 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
         No se realiza ningún pago desde esta pantalla.
       </p>
       <div className="filtros">
-        <button type="button" onClick={() => { recargar(); recargarEquipo(); }}>Actualizar</button>
+        <button type="button" onClick={() => { recargar(); recargarEquipo(); produccion.recargar(); }}>Actualizar</button>
         {pestana !== "USUARIOS" && <label>Moneda{" "}
           <select value={moneda} onChange={(e) => { setMoneda(e.target.value as "PEN" | "USD"); setCotizacion(null); }}>
             <option value="PEN">Soles</option><option value="USD">Dólares</option>
           </select>
         </label>}
-        {pestana === "PEDIDOS" && mesesPedido.length > 0 && <label>Mes del pedido{" "}
-          <select value={mesVisible} onChange={(e) => setMesPedido(e.target.value)}>
-            {mesesPedido.map((mes) => (
-              <option key={mes} value={mes}>
-                {formatoMesPedido.format(new Date(mes + "-01T00:00:00Z"))}
-              </option>
-            ))}
-          </select>
+        {pestana === "PEDIDOS" && <label>Mes del pedido{" "}
+          <input type="month" value={mesVisible} onChange={(e) => setMesPedido(e.target.value)} />
         </label>}
       </div>
       {(cargando || cargandoEquipo) && <p>Cargando…</p>}
@@ -399,33 +387,10 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
       </table>}
       {pestana === "PEDIDOS" && <>
         <h3>Presupuestos brutos recibidos de Gerencia</h3>
-        {pedidos.length > 0 && <div className="tarjetas" aria-label="Resumen mensual"
-          style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 15rem), 1fr))" }}>
-          <div className="tarjeta" style={{ gridColumn: "1 / -1" }}>
-            <span>Total global del mes · Tipo A + Tipo B</span>
-            <strong className="cifra">{formatearMonto(moneda, acumuladoTipoAB)}</strong>
-            {acumuladoSinTipo !== 0 && <>
-              <span>Sin clasificación <strong>{formatearMonto(moneda, acumuladoSinTipo)}</strong></span>
-              <span>Acumulado del mes <strong>{formatearMonto(moneda, acumuladoMes)}</strong></span>
-            </>}
-          </div>
-          <div className="tarjeta">
-            <span>Pedido Tipo B de Gerencia</span>
-            <strong className="cifra">{formatearMonto(moneda, sumar(pedidosVigentes.map((p) => p.monto_solicitado)))}</strong>
-          </div>
-          <div className="tarjeta">
-            <span>Acumulado Tipo A</span>
-            <strong className="cifra">{formatearMonto(moneda, acumuladoTipoA)}</strong>
-          </div>
-          <div className="tarjeta">
-            <span>Acumulado Tipo B</span>
-            <strong className="cifra">{formatearMonto(moneda, acumuladoTipoB)}</strong>
-          </div>
-          <div className="tarjeta">
-            <span>Saldo del pedido Tipo B</span>
-            <strong className="cifra">{formatearMonto(moneda, sumar(pedidosVigentes.map((p) => p.saldo_tipo_b)))}</strong>
-          </div>
-        </div>}
+        {periodo.error && <p role="alert">{periodo.error}</p>}
+        {mesVisible && <TarjetasProduccion produccion={produccion} moneda={moneda}
+          pedido={sumar(pedidosVigentes.map((p) => p.monto_solicitado))}
+          saldo={sumar(pedidosVigentes.map((p) => p.saldo_tipo_b))} />}
         {mensaje && <p role="status">{mensaje}</p>}
         <nav className="filtros" aria-label="Vistas de pedidos">
           <button type="button" aria-pressed={vistaPedido === "RECEPTORAS"}
@@ -433,6 +398,7 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
           <button type="button" aria-pressed={vistaPedido === "USUARIOS"}
             onClick={() => setVistaPedido("USUARIOS")}>Por usuario</button>
         </nav>
+        <h3>Empresas incluidas en pedidos</h3>
         {vistaPedido === "RECEPTORAS" && <>
         {pedidos.length > 0 && <div style={{ overflowX: "auto" }}><table>
           <thead><tr><th>Destinatario</th><th>Pedido Tipo B</th><th>Acumulado</th><th className="num">Tipo A</th><th className="num">Tipo B</th><th>Saldo Tipo B</th><th>Distribuido</th><th>Por distribuir</th><th>Estado</th></tr></thead>
@@ -518,6 +484,10 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
           <p>Sin asignaciones ni avance registrado para el mes seleccionado.</p>
         )}
         {pedidos.length === 0 && <p>Gerencia aún no te ha asignado pedidos brutos en esta moneda.</p>}
+        {!produccion.cargando && produccion.datos && <TablaProduccion
+          filas={produccion.datos.filter((fila) => !fila.pedido_id)}
+          moneda={moneda} porUsuario={vistaPedido === "USUARIOS"}
+          titulo="Otras empresas y movimientos del mes fuera de pedido" />}
       </>}
       {pestana === "COBROS" && <>
         <h3>Cobros y clientes</h3>

@@ -149,6 +149,7 @@ def get_contexto_operativo(
             in {
                 "/api/v1/dashboard/resumen",
                 "/api/v1/dashboard/desglose",
+                "/api/v1/dashboard/produccion-pedidos",
                 "/api/v1/dashboard/opciones",
             }
         )

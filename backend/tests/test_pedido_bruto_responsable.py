@@ -158,3 +158,25 @@ def test_gerencia_entrega_bruto_y_responsable_distribuye(
             "monto_tipo_b": "250.50",
         }
     ]
+
+    parametros = {"mes": "2026-10", "moneda": "PEN"}
+    produccion = client.get("/api/v1/dashboard/produccion-pedidos", params=parametros)
+    assert produccion.status_code == 200, produccion.text
+    filas = produccion.json()
+    assert {(f["pedido_id"], f["tipo"]): Decimal(f["importe"]) for f in filas} == {
+        (pedido_id, "A"): Decimal("400.25"),
+        (pedido_id, "B"): Decimal("250.50"),
+        (pedido_id, None): Decimal("49.25"),
+        (None, "A"): Decimal("100.00"),
+    }
+    dashboard = client.get(
+        "/api/v1/dashboard/desglose", params={"mes": "2026-10", "agrupar_por": "tipo_empresa"}
+    )
+    assert dashboard.status_code == 200, dashboard.text
+    assert sum(Decimal(f["importe"]) for f in filas) == sum(
+        Decimal(f["total_pen"]) for f in dashboard.json()["filas"]
+    )
+    auth_prueba.como_admin()
+    assert client.get("/api/v1/dashboard/produccion-pedidos", params=parametros).status_code == 200
+    auth_prueba.como_usuario(propio.id)
+    assert client.get("/api/v1/dashboard/produccion-pedidos", params=parametros).status_code == 403
