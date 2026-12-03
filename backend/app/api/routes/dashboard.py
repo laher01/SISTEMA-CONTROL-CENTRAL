@@ -3,14 +3,14 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter
-from sqlalchemy import func, select
+from fastapi import APIRouter, HTTPException
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import aliased, selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.api.deps import OperativeAuthDep, SessionDep, SettingsDep, TenantDep
 from app.enums import EstadoDocumento, EstadoExpediente, Moneda, RolMiembro, TipoAlerta
-from app.models import Alerta, Documento, Empresa, Expediente, Gestor, Miembro
+from app.models import Alerta, Documento, Empresa, Expediente, Gestor, Miembro, PedidoGerencia
 from app.schemas import DashboardDesglose, DashboardDesgloseFila, DashboardResumen, MontosMoneda
 from app.services.ambito_gerencia import alcance_expedientes_gerente
 from app.services.expedientes import documentos_faltantes, expediente_tiene_documentos_activos
@@ -747,3 +747,67 @@ def desglose(
             reverse=orden == "desc",
         )
     return DashboardDesglose(agrupar_por=agrupar_por, filas=filas)
+
+
+@router.get("/produccion-pedidos")
+def produccion_pedidos(
+    session: SessionDep,
+    tenant_id: TenantDep,
+    auth: OperativeAuthDep,
+    mes: str,
+    moneda: Literal["PEN", "USD"],
+) -> list[dict[str, str | int | None]]:
+    if auth.rol not in (RolMiembro.ADMINISTRADOR, RolMiembro.GERENTE, RolMiembro.RESPONSABLE):
+        raise HTTPException(403, "Sin acceso al resumen de Pedidos")
+    if not mes:
+        raise HTTPException(422, "Mes requerido")
+    alcance = _alcance_dashboard(tenant_id, auth, mes=mes)
+    emisor = aliased(Empresa)
+    receptor = aliased(Empresa)
+    pedido_visible = [
+        PedidoGerencia.id == Expediente.pedido_gerencia_id,
+        PedidoGerencia.tenant_id == tenant_id,
+        PedidoGerencia.cliente_id == Expediente.receptor_id,
+        PedidoGerencia.moneda == moneda,
+        PedidoGerencia.periodo_mes == date.fromisoformat(f"{mes}-01"),
+        PedidoGerencia.estado != "CANCELADO",
+    ]
+    if auth.rol == RolMiembro.GERENTE:
+        pedido_visible.append(PedidoGerencia.gerente_id == auth.miembro_id)
+    if auth.rol == RolMiembro.RESPONSABLE:
+        pedido_visible.append(PedidoGerencia.responsable_id == auth.miembro_id)
+    grupos = (
+        PedidoGerencia.id,
+        receptor.id,
+        receptor.ruc,
+        receptor.razon_social,
+        Miembro.id,
+        Miembro.codigo,
+        emisor.clasificacion_proveedor,
+    )
+    filas = session.execute(
+        select(*grupos, func.count(), func.sum(Expediente.importe_total))
+        .select_from(Expediente)
+        .join(emisor, emisor.id == Expediente.emisor_id)
+        .join(receptor, receptor.id == Expediente.receptor_id)
+        .outerjoin(
+            Miembro, (Miembro.id == Expediente.usuario_id) & (Miembro.tenant_id == tenant_id)
+        )
+        .outerjoin(PedidoGerencia, and_(*pedido_visible))
+        .where(*alcance, Expediente.moneda == moneda)
+        .group_by(*grupos)
+    )
+    return [
+        {
+            "pedido_id": str(pedido) if pedido else None,
+            "receptor_id": str(empresa),
+            "ruc": ruc,
+            "empresa": nombre,
+            "usuario_id": str(usuario) if usuario else None,
+            "usuario": codigo or "Sin usuario asignado",
+            "tipo": tipo,
+            "expedientes": cantidad,
+            "importe": str(importe),
+        }
+        for pedido, empresa, ruc, nombre, usuario, codigo, tipo, cantidad, importe in filas
+    ]

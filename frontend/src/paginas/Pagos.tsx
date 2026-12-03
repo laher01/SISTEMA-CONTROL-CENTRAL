@@ -1,3 +1,4 @@
+import { TablaProduccion, TarjetasProduccion, usePeriodoPedidos, useProduccionPedidos } from "./ProduccionPedidos";
 import ConsolidadoGerencia from "./ConsolidadoGerencia";
 import { useMemo, useState, type FormEvent } from "react";
 
@@ -27,10 +28,15 @@ function mesActual(): string {
 export default function Pagos({ sesion }: { sesion: SesionActual }) {
   const [pestana, setPestana] = useState<PestanaPagos>("PEDIDOS");
   const [mesLiquidacion, setMesLiquidacion] = useState(mesActual());
-  const [mes, setMes] = useState(mesActual());
+  const [mesElegido, setMes] = useState<string | null>(null);
+  const periodo = usePeriodoPedidos(pestana === "PEDIDOS");
+  const mes = mesElegido ?? periodo.datos?.mes ?? mesActual();
   const [moneda, setMoneda] = useState<"PEN" | "USD">("PEN");
   const [usuarioId, setUsuarioId] = useState("");
   const [mensaje, setMensaje] = useState("");
+  const [porUsuario, setPorUsuario] = useState(false);
+  const verProduccion = sesion.rol === "GERENTE" || sesion.rol === "ADMINISTRADOR";
+  const produccion = useProduccionPedidos(mes, moneda, verProduccion && pestana === "PEDIDOS");
 
   const usuarios = useDatos<FiltroOpcion[]>("/api/v1/pagos/usuarios");
   const responsables = useDatos<FiltroOpcion[]>("/api/v1/pagos/responsables");
@@ -48,6 +54,17 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
   const cartera = useDatos<CarteraClientesResumen>(
     sesion.rol === "GERENTE" ? null : conParametros("/api/v1/pagos/clientes/resumen", { mes, moneda }),
   );
+
+  const pedidosVigentes = (pedidos.datos ?? []).filter((p) => p.estado !== "CANCELADO");
+  const avanceTipoB = new Map<string, number>();
+  for (const fila of produccion.datos ?? []) {
+    if (fila.tipo === "B" && fila.pedido_id) {
+      avanceTipoB.set(fila.pedido_id, (avanceTipoB.get(fila.pedido_id) ?? 0) + Math.round(Number(fila.importe) * 100));
+    }
+  }
+  const montoPedido = pedidosVigentes.reduce((total, p) => total + Math.round(Number(p.monto_solicitado) * 100), 0);
+  const saldoPedido = pedidosVigentes.reduce((total, p) => total + Math.round(Number(p.monto_solicitado) * 100)
+    - (avanceTipoB.get(p.id) ?? 0), 0);
 
   const usuarioSeleccionado = usuarios.datos?.find((u) => u.id === usuarioId);
   const porcentajePredeterminado = usuarioSeleccionado?.porcentaje_produccion ?? "0";
@@ -115,6 +132,16 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
 
       {mensaje && <p className="resumen-carga">{mensaje}</p>}
 
+      {pestana === "PEDIDOS" && verProduccion && <>
+        {periodo.error && <p role="alert">{periodo.error}</p>}
+        {mes && <TarjetasProduccion produccion={produccion} moneda={moneda}
+          pedido={montoPedido / 100} saldo={saldoPedido / 100} />}
+        <nav className="filtros" aria-label="Vistas de pedidos">
+          <button type="button" aria-pressed={!porUsuario} onClick={() => setPorUsuario(false)}>Por empresa receptora</button>
+          <button type="button" aria-pressed={porUsuario} onClick={() => setPorUsuario(true)}>Por usuario</button>
+        </nav>
+      </>}
+
       {pestana === "PEDIDOS" && (
         <PedidosGerencia
           gerentes={(miembros.datos ?? []).filter((m) => m.rol === "GERENTE").map((m) => ({ id: m.id, codigo: m.codigo, nombre: m.nombre, usuario_id: null, porcentaje_produccion: null }))}
@@ -130,11 +157,19 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
           error={pedidos.error}
           alCambiar={() => {
             recargarPedidosYCobros();
+            produccion.recargar();
             setMensaje("Pedido de Gerencia actualizado.");
           }}
           alMensaje={setMensaje}
         />
       )}
+
+      {pestana === "PEDIDOS" && verProduccion && !produccion.cargando && produccion.datos && <>
+        <TablaProduccion filas={produccion.datos.filter((fila) => fila.pedido_id)}
+          moneda={moneda} porUsuario={porUsuario} titulo="Empresas incluidas en pedidos" />
+        <TablaProduccion filas={produccion.datos.filter((fila) => !fila.pedido_id)}
+          moneda={moneda} porUsuario={porUsuario} titulo="Otras empresas y movimientos del mes fuera de pedido" />
+      </>}
 
       {pestana === "COBROS" && sesion.rol === "ADMINISTRADOR" && (
         <CobrosClientes
