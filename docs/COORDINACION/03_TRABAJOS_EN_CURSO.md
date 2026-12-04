@@ -63,3 +63,5 @@
 | ETAPA-7 | Landing/CMS/planes/NEXUS comercial | Comercial | Chat Etapa 7 | RESERVADO A OTRO CHAT | Consultar sus PR | Website y comercial |
 
 **Importante:** no se afirma que los PR abiertos no relacionados estén libres; inspeccionar GitHub antes de tocar archivos. Un cambio de estado requiere evidencia (commit, pruebas, PR o despliegue).
+
+| CONS-ORD-20261203 | Ordenar todas las columnas del consolidado compartido con los roles autorizados | Pagos / Consolidado | Chat actual, solicitud expresa del usuario | EN DESARROLLO | feat/consolidado-columnas-ordenables | ConsolidadoGerencia.tsx, función de ordenamiento y pruebas; reutiliza permisos y API vigentes, depende de #517 integrado |

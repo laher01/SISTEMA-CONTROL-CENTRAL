@@ -2,9 +2,10 @@ import { useState } from "react";
 
 import { conParametros, useDatos } from "../api";
 import { formatearMonto } from "../formato";
+import EncabezadoOrden from "../componentes/EncabezadoOrden";
+import { ordenarConsolidado, type FilaConsolidado } from "./ordenConsolidado";
 
-type Fila = { id: string; codigo: string; nombre: string; registros: number; monto: string; monto_tipo_a: string; monto_tipo_b: string };
-type Resumen = { total: string; filas: Fila[] };
+type Resumen = { total: string; filas: FilaConsolidado[] };
 type Moneda = "PEN" | "USD";
 
 function limiteMes(fecha: Date) {
@@ -23,6 +24,8 @@ export default function ConsolidadoGerencia() {
   const [hasta, setHasta] = useState(actual.hasta);
   const [moneda, setMoneda] = useState<Moneda>("PEN");
   const [filtrado, setFiltrado] = useState(false);
+  const [orden, setOrden] = useState("nombre");
+  const cambiarOrden = (_clave: string, valor: string) => setOrden(valor);
   const rangoValido = Boolean(desde && hasta && desde <= hasta);
   const mensajeRango = rangoValido ? "" : "Seleccione un rango de fechas válido: Desde no puede ser posterior a Hasta.";
   const resumen = useDatos<Resumen>(rangoValido ? conParametros("/api/v1/pagos/consolidado", { desde, hasta, moneda, agrupar: grupo }) : null);
@@ -60,8 +63,12 @@ export default function ConsolidadoGerencia() {
     {rangoValido && resumen.error && <p className="error">{resumen.error}</p>}
     {rangoValido && !resumen.cargando && !resumen.error && resumen.datos && resumen.datos.filas.length === 0 && <p className="tenue">No hay expedientes registrados para el periodo y la agrupación seleccionados.</p>}
     <div className="tabla-responsive"><table><thead><tr>
-      <th>{grupo === "CLIENTE" ? "Cliente receptor" : "Responsable"}</th><th>Registros</th><th className="num">Tipo A</th><th className="num">Tipo B</th><th className="num">Producción del periodo</th>
-    </tr></thead><tbody>{filas.map(f => <tr key={f.id}>
+      <EncabezadoOrden campo="nombre" orden={orden} cambiar={cambiarOrden}>{grupo === "CLIENTE" ? "Cliente receptor" : "Responsable"}</EncabezadoOrden>
+      <EncabezadoOrden campo="registros" orden={orden} cambiar={cambiarOrden}>Registros</EncabezadoOrden>
+      <EncabezadoOrden campo="monto_tipo_a" orden={orden} cambiar={cambiarOrden} className="num">Tipo A</EncabezadoOrden>
+      <EncabezadoOrden campo="monto_tipo_b" orden={orden} cambiar={cambiarOrden} className="num">Tipo B</EncabezadoOrden>
+      <EncabezadoOrden campo="monto" orden={orden} cambiar={cambiarOrden} className="num">Producción del periodo</EncabezadoOrden>
+    </tr></thead><tbody>{ordenarConsolidado(filas, orden).map(f => <tr key={f.id}>
       <td>{f.codigo} · {f.nombre}</td><td>{f.registros}</td>
       <td className="num">{formatearMonto(moneda, f.monto_tipo_a)}</td>
       <td className="num">{formatearMonto(moneda, f.monto_tipo_b)}</td>
