@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal
 from hashlib import sha256
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -463,6 +464,7 @@ def test_administrador_no_puede_modificar_cuenta_ni_revocar_sesion_de_otro_tenan
         == 404
     )
     assert client.post(f"{base}/cuentas/{cuenta_externa.id}/restablecer-clave").status_code == 404
+    assert client.post(f"{base}/cuentas/{cuenta_externa.id}/desbloquear").status_code == 404
     assert client.delete(f"{base}/sesiones/{sesion_externa.id}").status_code == 404
 
     session.refresh(cuenta_externa)
@@ -730,3 +732,64 @@ def test_notificaciones_empresas_por_rol(client, auth_prueba):
 
     auth_prueba.contexto = usuario
     assert client.get(ruta).json() == {"USUARIO": False}
+
+
+def test_desbloqueo_preserva_credenciales_y_requiere_administrador(
+    client: TestClient, session: Session, auth_prueba: AuthPrueba
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app.models import CuentaAcceso
+
+    auth_prueba.como_admin()
+    cuenta = session.get(CuentaAcceso, auth_prueba.contexto.cuenta_id)
+    assert cuenta is not None
+    cuenta.bloqueado_hasta = datetime.now(UTC) + timedelta(minutes=15)
+    cuenta.intentos_fallidos = 5
+    original = (cuenta.login, cuenta.password_hash, cuenta.activo, cuenta.cambio_clave_obligatorio)
+    session.commit()
+    url = f"/api/v1/configuracion/acceso/cuentas/{cuenta.id}/desbloquear"
+    auth_prueba.como_gestor(auth_prueba.gestor_id, auth_prueba.usuario_id)
+    assert client.post(url).status_code == 403
+    auth_prueba.como_admin()
+    respuesta = client.post(url)
+    assert respuesta.status_code == 200, respuesta.text
+    session.refresh(cuenta)
+    assert cuenta.intentos_fallidos == 0
+    assert cuenta.bloqueado_hasta is None
+    assert (
+        cuenta.login,
+        cuenta.password_hash,
+        cuenta.activo,
+        cuenta.cambio_clave_obligatorio,
+    ) == original
+
+
+@pytest.mark.parametrize(
+    "rol",
+    ["SUPERADMIN", "ADMINISTRADOR", "GERENTE", "SECRETARIA", "RESPONSABLE", "USUARIO", "GESTOR"],
+)
+def test_cambio_voluntario_de_clave_en_sesion(
+    client: TestClient, session: Session, auth_prueba: AuthPrueba, rol: str
+) -> None:
+    from dataclasses import replace
+
+    from app.models import CuentaAcceso
+    from app.security import hash_clave, verificar_clave
+
+    cuenta = session.get(CuentaAcceso, auth_prueba.contexto.cuenta_id)
+    assert cuenta is not None
+    cuenta.password_hash = hash_clave("ClaveInicial!2026")
+    cuenta.cambio_clave_obligatorio = False
+    session.commit()
+    auth_prueba.contexto = replace(auth_prueba.contexto, rol=rol)
+    url = "/api/v1/auth/cambiar-clave"
+    nueva = "OtraClave!2026"
+    assert (
+        client.post(url, json={"clave_actual": "incorrecta", "clave_nueva": nueva}).status_code
+        == 400
+    )
+    respuesta = client.post(url, json={"clave_actual": "ClaveInicial!2026", "clave_nueva": nueva})
+    assert respuesta.status_code == 200, respuesta.text
+    session.refresh(cuenta)
+    assert verificar_clave(nueva, cuenta.password_hash)

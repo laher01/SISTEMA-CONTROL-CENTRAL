@@ -1160,3 +1160,9 @@ button.encabezado-orden {
 button.encabezado-orden:hover {
   text-decoration: underline;
 }
+
+button.desbloquear-cuenta {
+  background-color: #facc15;
+  border-color: #a16207;
+  color: #1c1917;
+}

@@ -28,6 +28,7 @@ from app.schemas import (
     SolicitudAccesoResolverIn,
 )
 from app.security import crear_o_restablecer_cuenta
+from app.services import auditoria
 
 router = APIRouter(prefix="/configuracion/acceso", tags=["configuracion-acceso"])
 
@@ -326,6 +327,40 @@ def restablecer_clave(
     cuenta.bloqueado_hasta = None
     session.commit()
     return CredencialTemporalOut(login=cuenta.login, clave_temporal=temporal)
+
+
+@router.post("/cuentas/{cuenta_id}/desbloquear", response_model=CuentaAccesoAdminOut)
+def desbloquear_cuenta(
+    cuenta_id: uuid.UUID,
+    session: SessionDep,
+    tenant_id: TenantDep,
+    auth: OperativeAuthDep,
+) -> CuentaAcceso:
+    _solo_administrador(auth.rol)
+    cuenta = session.scalar(
+        select(CuentaAcceso)
+        .where(
+            CuentaAcceso.id == cuenta_id,
+            CuentaAcceso.tenant_id == tenant_id,
+            CuentaAcceso.deleted_at.is_(None),
+        )
+        .with_for_update()
+    )
+    if cuenta is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Cuenta no encontrada")
+    if cuenta.bloqueado_hasta is not None:
+        cuenta.intentos_fallidos = 0
+        cuenta.bloqueado_hasta = None
+        auditoria.registrar(
+            session,
+            tenant_id,
+            "CUENTA_DESBLOQUEADA",
+            "cuenta_acceso",
+            cuenta.id,
+            {"administrador_id": str(auth.cuenta_id)},
+        )
+    session.commit()
+    return cuenta
 
 
 @router.get("/sesiones", response_model=list[SesionAccesoAdminOut])

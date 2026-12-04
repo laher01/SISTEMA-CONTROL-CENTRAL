@@ -175,6 +175,7 @@ function ConfiguracionAccesoPanel() {
   const [email, setEmail] = useState("");
   const [rol, setRol] = useState<RolMiembro>("USUARIO");
   const [mensaje, setMensaje] = useState("");
+  const [desbloqueando, setDesbloqueando] = useState<string | null>(null);
   const [nuevoNombre, setNuevoNombre] = useState("");
   const [nuevoCodigo, setNuevoCodigo] = useState("");
   const [nuevoRol, setNuevoRol] = useState<"GERENTE" | "SECRETARIA">("GERENTE");
@@ -526,6 +527,27 @@ function ConfiguracionAccesoPanel() {
                 >
                   Restablecer clave
                 </button>
+                {cuenta.bloqueado_hasta && Date.parse(cuenta.bloqueado_hasta) > Date.now() && (
+                  <button type="button" className="desbloquear-cuenta" disabled={desbloqueando !== null}
+                    onClick={async () => {
+                      setDesbloqueando(cuenta.id);
+                      setMensaje("");
+                      try {
+                        await enviarJson<CuentaAccesoAdmin>(
+                          `/api/v1/configuracion/acceso/cuentas/${cuenta.id}/desbloquear`,
+                          "POST",
+                        );
+                        setMensaje(`Bloqueo temporal retirado para ${cuenta.login}.`);
+                        recargarCuentas();
+                      } catch (err) {
+                        setMensaje(err instanceof Error ? err.message : String(err));
+                      } finally {
+                        setDesbloqueando(null);
+                      }
+                    }}>
+                    {desbloqueando === cuenta.id ? "Desbloqueando…" : "Quitar bloqueo temporal"}
+                  </button>
+                )}
               </td>
             </tr>
           ))}

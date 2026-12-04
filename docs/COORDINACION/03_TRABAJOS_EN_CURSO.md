@@ -14,6 +14,7 @@
 | PED-CONSOLIDADO-AB | Desglosar producción por tipo de proveedor | Consolidado de Gerencia | Chat operativo | Dos regresiones del Consolidado aprobadas localmente, CI pendiente | `feat/consolidado-gerencia-tipos-ab` | API de Pagos, ConsolidadoGerencia y regresión histórica |
 | OCR-RUC15 | Recuperar lectura de RUC 15 en comprobantes SUNAT | OCR / Pendientes | Chat operativo | En validación | `fix/ocr-ruc-prefijo-15` | Extracción fiscal y regresiones |
 | OCR-RELEER | Releer pendientes con extracción anterior a la versión activa | OCR / Pendientes | Chat operativo | En validación | `fix/releer-pendientes-ocr` | Automatización documental, ruta de lote, caché y regresión |
+| ACCESO-DESBLOQUEO | Desbloqueo temporal y cambio de clave en sesión | Acceso | Chat operativo | En validación | `fix/acceso-desbloqueo-clave` | API de configuración y navegación autenticada |
 | PED-CONSOLIDADO-TARJETAS | Mostrar totales Tipo A y Tipo B sobre la tabla | Consolidado de Gerencia | Chat operativo | En validación | `fix/tarjetas-consolidado-ab` | ConsolidadoGerencia; reutiliza importes de #516 |
 | EMP-RESUMEN-ROLES | Detalle y filtros del resumen por rol operativo | Resumen empresas | Chat operativo | Compilación, lint y 74 pruebas aprobadas. CI pendiente | `feat/resumen-empresas-roles` | ResumenEmpresas y ruta App |
 | EMP-PROVEEDOR-RETIRO | Retiro y desactivación del rol proveedor | Empresas | Chat operativo | 90 pruebas locales aprobadas. CI pendiente | `feat/gestion-proveedores` | Empresas, asignaciones, modelo, migración y pruebas |
