@@ -267,6 +267,9 @@ export default function App() {
               <span className="menu-icono" aria-hidden="true">{item.icono}</span><span className="barra-texto menu-etiqueta">{item.texto}</span>
             </NavLink>
           ))}
+          <NavLink to="/mi-clave" title="Cambiar contraseña" aria-label="Cambiar contraseña">
+            <span className="menu-icono" aria-hidden="true">⚿</span><span className="barra-texto menu-etiqueta">Cambiar contraseña</span>
+          </NavLink>
         </nav>
         <button className="cerrar-sesion" onClick={cerrarSesion} title="Cerrar sesión" aria-label="Cerrar sesión"><span aria-hidden="true">⇥</span><span className="barra-texto"> Cerrar sesión</span></button>
       </aside>
@@ -287,6 +290,7 @@ export default function App() {
             cerrar={() => setAvisoEmpresas(undefined)} />
         )}
         <Routes>
+          <Route path="/mi-clave" element={<CambiarClave key={sesion.codigo + sesion.rol} sesion={sesion} alCambiar={recargar} />} />
           {sesion.rol === "SUPERADMIN" ? (
             <>
               <Route path="/configuracion" element={<Configuracion sesion={sesion} />} />

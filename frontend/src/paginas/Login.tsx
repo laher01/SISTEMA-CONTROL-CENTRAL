@@ -143,38 +143,49 @@ export function CambiarClave({
   const [repetir, setRepetir] = useState("");
   const [error, setError] = useState("");
 
+  const [guardando, setGuardando] = useState(false);
+  const [mensaje, setMensaje] = useState("");
+  const obligatorio = sesion.cambio_clave_obligatorio;
+
   const cambiar = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+    setMensaje("");
     if (nueva !== repetir) {
       setError("Las claves nuevas no coinciden");
       return;
     }
+    setGuardando(true);
     try {
       await enviarJson<SesionActual>("/api/v1/auth/cambiar-clave", "POST", {
         clave_actual: actual,
         clave_nueva: nueva,
       });
-      alCambiar();
+      setActual("");
+      setNueva("");
+      setRepetir("");
+      if (obligatorio) alCambiar();
+      else setMensaje("Contraseña actualizada.");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setGuardando(false);
     }
   };
 
-  return (
-    <main className="login-contenedor">
+  const formulario = (
       <section className="login-tarjeta">
-        <h2>Cambiar clave temporal</h2>
+        <h2>{obligatorio ? "Cambiar clave temporal" : "Cambiar contraseña"}</h2>
         <p>
           {sesion.codigo} · {sesion.nombre}
         </p>
-        <p className="tenue">
-          Por seguridad debes reemplazar la clave temporal antes de usar FACT CENTRAL.
-        </p>
+        {obligatorio && <p className="tenue">Por seguridad debes reemplazar la clave temporal antes de usar FACT CENTRAL.</p>}
         <form onSubmit={cambiar} className="login-formulario">
           <input
             type="password"
-            placeholder="Clave temporal"
+            placeholder={obligatorio ? "Clave temporal" : "Contraseña actual"}
+            aria-label={obligatorio ? "Clave temporal" : "Contraseña actual"}
+            autoComplete="current-password"
             value={actual}
             onChange={(e) => setActual(e.target.value)}
             required
@@ -182,6 +193,8 @@ export function CambiarClave({
           <input
             type="password"
             placeholder="Nueva clave"
+            aria-label="Nueva clave"
+            autoComplete="new-password"
             value={nueva}
             onChange={(e) => setNueva(e.target.value)}
             required
@@ -189,14 +202,17 @@ export function CambiarClave({
           <input
             type="password"
             placeholder="Repetir nueva clave"
+            aria-label="Repetir nueva clave"
+            autoComplete="new-password"
             value={repetir}
             onChange={(e) => setRepetir(e.target.value)}
             required
           />
-          <button type="submit">Guardar nueva clave</button>
-          {error && <p className="error">{error}</p>}
+          <button type="submit" disabled={guardando}>Guardar nueva clave</button>
+          {mensaje && <p role="status">{mensaje}</p>}
+          {error && <p role="alert" className="error">{error}</p>}
         </form>
       </section>
-    </main>
   );
+  return obligatorio ? <main className="login-contenedor">{formulario}</main> : formulario;
 }
