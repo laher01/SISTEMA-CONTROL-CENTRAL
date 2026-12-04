@@ -143,8 +143,8 @@ def test_ocr_detecta_retirada_confirmada_por_otra_sesion(
 def test_lote_continua_si_misd_retiro_un_candidato(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    retirado = SimpleNamespace(id=uuid.uuid4(), deleted_at=datetime.now(UTC))
-    siguiente = SimpleNamespace(id=uuid.uuid4(), deleted_at=None)
+    retirado = SimpleNamespace(id=uuid.uuid4(), datos_extraidos=None, deleted_at=datetime.now(UTC))
+    siguiente = SimpleNamespace(id=uuid.uuid4(), datos_extraidos=None, deleted_at=None)
     procesados: list[uuid.UUID] = []
 
     class SesionLote:
@@ -198,7 +198,7 @@ def test_lote_continua_si_misd_retiro_un_candidato(
 def test_lote_no_silencia_404_de_documento_vigente(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    vigente = SimpleNamespace(id=uuid.uuid4(), deleted_at=None)
+    vigente = SimpleNamespace(id=uuid.uuid4(), datos_extraidos=None, deleted_at=None)
 
     class SesionLote:
         def scalars(self, _consulta: object) -> list[SimpleNamespace]:

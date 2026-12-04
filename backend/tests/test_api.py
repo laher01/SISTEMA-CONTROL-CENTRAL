@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.routes import documentos as documentos_routes
 from app.core.config import Settings
-from app.models import Auditoria, Empresa, Expediente
+from app.models import Auditoria, Documento, Empresa, Expediente
 from app.services import procesamiento_documental
 from app.services.procesamiento_documental import ResultadoProcesamiento, sugerir_tipo
 from tests.conftest import AuthPrueba, Reloj, completar_facturas_de_prueba
@@ -405,13 +405,26 @@ def test_pdf_incompleto_queda_en_revision_con_motivo(
     assert "Faltan campos fiscales" in automatizacion["motivos"][0]
 
 
+@pytest.mark.parametrize("extraccion_anterior", [False, True])
 def test_lote_reutiliza_extraccion_y_relaciona_documentos_existentes(
-    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+    client: TestClient,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    session: Session,
+    extraccion_anterior: bool,
 ) -> None:
     settings.tenant_ruc = RECEPTOR
     settings.procesamiento_automatico = False
     documento = subir(client, "anterior.pdf", pdf_vacio())
     settings.procesamiento_automatico = True
+    if extraccion_anterior:
+        registro = session.get(Documento, uuid.UUID(str(documento["id"])))
+        assert registro is not None
+        registro.datos_extraidos = {
+            "procesamiento_documental": {"texto": "Lectura anterior incompleta"},
+            "automatizacion_documental": {"estado": "REVISION_REQUERIDA"},
+        }
+        session.commit()
     texto = """FACTURA ELECTRÓNICA F002-00000777
     RUC EMISOR: 20600000003 CLIENTE RUC: 20100000001
     Fecha de emisión: 18/09/2026 Moneda: SOLES TOTAL S/ 900.00"""
