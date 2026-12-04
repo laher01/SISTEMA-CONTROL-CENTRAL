@@ -807,3 +807,29 @@ def test_importe_total_explicito_supera_total_en_descripcion_del_item() -> None:
     campos = resultado["campos"]
     assert isinstance(campos, dict)
     assert campos["importe_total"]["valor"] == "1695.60"
+
+
+@pytest.mark.parametrize("metodo", ["TEXTO_PDF", "OCR_PDF"])
+def test_factura_sunat_recupera_emisor_ruc_15(metodo: str) -> None:
+    texto = """PROVEEDOR DE PRUEBA
+AV. CENTRAL 2309
+FACTURA ELECTRONICA
+RUC: 15000000008
+E001-384
+Fecha de Emisión : 29/11/2026
+Señor(es) : CLIENTE DE PRUEBA E.I.R.L.
+RUC : 20478158603
+Tipo de Moneda : SOLES
+Importe Total : S/ 1,989.70
+Generada en el Sistema de SUNAT.
+"""
+    resultado = extraer_campos(texto, metodo, 1.0)
+    assert resultado is not None
+    campos = resultado["campos"]
+    assert isinstance(campos, dict)
+    assert campos["ruc_emisor"]["valor"] == "15000000008"
+    assert campos["ruc_receptor"]["valor"] == "20478158603"
+    invalido = extraer_campos(texto.replace("15000000008", "15000000009"), metodo, 1.0)
+    assert invalido is not None
+    assert isinstance(invalido["campos"], dict)
+    assert "ruc_emisor" not in invalido["campos"]
