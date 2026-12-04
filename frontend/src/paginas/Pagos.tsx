@@ -165,10 +165,12 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
       )}
 
       {pestana === "PEDIDOS" && verProduccion && !produccion.cargando && produccion.datos && <>
+        {porUsuario && <TablaProduccion filas={produccion.datos}
+          moneda={moneda} porUsuario titulo="Total del mes por usuario" />}
         <TablaProduccion filas={produccion.datos.filter((fila) => fila.pedido_id)}
-          moneda={moneda} porUsuario={porUsuario} titulo="Empresas incluidas en pedidos" />
+          moneda={moneda} porUsuario={porUsuario} titulo={porUsuario ? "Producción en pedidos por usuario" : "Empresas incluidas en pedidos"} />
         <TablaProduccion filas={produccion.datos.filter((fila) => !fila.pedido_id)}
-          moneda={moneda} porUsuario={porUsuario} titulo="Otras empresas y movimientos del mes fuera de pedido" />
+          moneda={moneda} porUsuario={porUsuario} titulo={porUsuario ? "Producción fuera de pedido por usuario" : "Otras empresas y movimientos del mes fuera de pedido"} />
       </>}
 
       {pestana === "COBROS" && sesion.rol === "ADMINISTRADOR" && (

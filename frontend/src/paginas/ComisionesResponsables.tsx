@@ -310,13 +310,13 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
       </label>
     </div>
     {cargando && <p>Cargando producción…</p>}
-    {error && <p role="alert">{error}</p>}
-    <div className="resumen-carga">
+    {error && <p role="alert">{error} <button type="button" onClick={recargar}>Reintentar</button></p>}
+    {datos && !error && !cargando && <div className="resumen-carga">
       <strong>Producción total: {formatearMonto(moneda, datos?.total_produccion ?? "0")}</strong>
       {" · "}
       <strong>Total a pagar por comisiones: {formatearMonto(moneda, datos?.total_comisiones ?? "0")}</strong>
-    </div>
-    {responsableSeleccionado && <p className="resumen-carga">
+    </div>}
+    {datos && !error && !cargando && responsableSeleccionado && <p className="resumen-carga">
       <strong>Responsable seleccionado · Producción atribuida: {formatearMonto(moneda, produccionResponsable)}</strong>
       {" · "}<strong>Comisión autorizada: {formatearMonto(moneda, comisionResponsable)}</strong>
     </p>}
@@ -347,7 +347,7 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
     {vistaResumida && <section className="panel-configuracion">
       <h4>{esGerente ? "Mi Gerencia" : "Gerentes vinculados al Responsable"}</h4>
       {equipo.cargando && <p role="status">Cargando Gerentes vinculados…</p>}
-      {equipo.error && <p role="alert">{equipo.error}</p>}
+      {equipo.error && <p role="alert">{equipo.error} <button type="button" onClick={equipo.recargar}>Reintentar</button></p>}
       {equipo.datos?.gerentes.length === 0 && <p>{esGerente ? "Este Responsable no tiene vínculo activo con tu Gerencia." : "El Responsable no tiene Gerentes vinculados activos."}</p>}
       {esGerente && equipo.datos?.gerentes.map(g => <p key={g.gerente_id}>
         {g.gerente_codigo} · {g.gerente_nombre}
@@ -422,7 +422,7 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
     {vistaResumida && totalDetalle > FILAS_RESUMIDAS && <button type="button" onClick={() => setVerDetalle(!verDetalle)}>
       {verDetalle ? "Ver resumen" : `Ver las ${totalDetalle} filas`}
     </button>}
-    {puedeProgramar && responsables.map(([id, nombre]) => {
+    {datos && !error && !cargando && puedeProgramar && responsables.map(([id, nombre]) => {
       const f = filas.filter((fila) => fila.responsable_id === id);
       const produccion = f.reduce((total, fila) => total + Number(fila.produccion), 0);
       const comision = f.reduce((total, fila) => total + Number(fila.comision), 0);
