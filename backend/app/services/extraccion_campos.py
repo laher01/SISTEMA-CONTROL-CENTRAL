@@ -192,7 +192,7 @@ def extraer_campos(
     formato = detectar_formato_documental(texto)
     rucs = _rucs_en_texto(texto)
     if fuente == "TEXTO_PDF" and formato in {"SUNAT_FACTURA", "SUNAT_GRE"}:
-        exactos = list(dict.fromkeys(ruc for ruc in RUC.findall(texto) if ruc[:2] in {"10", "20"}))
+        exactos = list(dict.fromkeys(ruc for ruc in RUC.findall(texto) if _ruc_candidato(ruc)))
         if len(exactos) >= 2:
             rucs = exactos
     candidatos: dict[str, list[dict[str, object]]] = {}
@@ -225,6 +225,15 @@ def extraer_campos(
     else:
         _extraer_rucs_etiquetados(texto, campos, fuente, factor)
         _aplicar_parser_especializado(texto, formato, rucs, campos, fuente, factor)
+
+    if (
+        formato == "SUNAT_FACTURA"
+        and "ruc_emisor" in campos
+        and "ruc_receptor" in campos
+        and campos["ruc_emisor"]["valor"] == campos["ruc_receptor"]["valor"]
+    ):
+        # Una etiqueta cercana no acredita que el cliente también sea el emisor.
+        del campos["ruc_emisor"]
 
     _extraer_razones_vinculadas_a_ruc(texto, campos, fuente, factor)
     if re.search(r"COTIZACI[OÓ]N", texto, re.I):
@@ -1453,11 +1462,23 @@ def _razon_social_cercana_a_ruc(
     return None
 
 
+def _ruc_candidato(ruc: str) -> bool:
+    if len(ruc) != 11:
+        return False
+    if ruc.startswith(("10", "20")):
+        return True
+    if not ruc.startswith("15"):
+        return False
+    pesos = (5, 4, 3, 2, 7, 6, 5, 4, 3, 2)
+    suma = sum(int(digito) * peso for digito, peso in zip(ruc[:10], pesos, strict=True))
+    return (11 - suma % 11) % 10 == int(ruc[-1])
+
+
 def _rucs_en_texto(texto: str) -> list[str]:
     encontrados: list[str] = []
     for coincidencia in RUC_FLEXIBLE.finditer(texto):
         ruc = re.sub(r"\D", "", coincidencia.group(1))
-        if len(ruc) == 11 and ruc.startswith(("10", "20")) and ruc not in encontrados:
+        if _ruc_candidato(ruc) and ruc not in encontrados:
             encontrados.append(ruc)
     return encontrados
 
