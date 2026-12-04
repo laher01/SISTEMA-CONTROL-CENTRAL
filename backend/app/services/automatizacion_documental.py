@@ -19,6 +19,7 @@ from app.enums import EstadoDocumento, Moneda, TipoComprobante, TipoDocumento
 from app.models import Documento, Empresa, Expediente
 from app.services import auditoria
 from app.services.ambito_emisor import EstadoAmbitoEmisor, revisar_asignaciones_emisor
+from app.services.cache_ocr import VERSION_CACHE
 from app.services.contabilidad_items_rhe import registrar_item_rhe
 from app.services.contabilidad_items_ubl import registrar_items_pdf_estacion
 from app.services.expedientes import (
@@ -62,6 +63,7 @@ def guardar_procesamiento(
 ) -> None:
     datos = dict(documento.datos_extraidos or {})
     datos["procesamiento_documental"] = procesamiento
+    datos["version_procesamiento_documental"] = VERSION_CACHE
     documento.datos_extraidos = datos
     auditoria.registrar(
         session,

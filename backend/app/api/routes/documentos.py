@@ -63,7 +63,7 @@ from app.services.automatizacion_documental import (
     registrar_fallo,
     registrar_items_comprobante,
 )
-from app.services.cache_ocr import eliminar_cache_ocr, procesar_con_cache
+from app.services.cache_ocr import VERSION_CACHE, eliminar_cache_ocr, procesar_con_cache
 from app.services.eliminacion import (
     bloquear_clave_archivo,
     limpiar_dependencias_documentales,
@@ -2010,7 +2010,7 @@ def procesar_pendientes(
                 almacen,
                 hoy,
                 documento,
-                reutilizar=not forzar,
+                reutilizar=not forzar and _extraccion_vigente(documento),
                 forzar_cache=forzar,
             )
         except HTTPException as exc:
@@ -2109,14 +2109,20 @@ def _es_procesable(documento: Documento) -> bool:
     )
 
 
+def _extraccion_vigente(documento: Documento) -> bool:
+    datos = documento.datos_extraidos or {}
+    return datos.get("version_procesamiento_documental") == VERSION_CACHE
+
+
 def _automatizacion_ya_evaluada(documento: Documento) -> bool:
     datos = documento.datos_extraidos or {}
     automatizacion = datos.get("automatizacion_documental")
-    return isinstance(automatizacion, dict) and automatizacion.get("estado") in {
-        "REVISION_REQUERIDA",
-        "PENDIENTE_FACTURA",
-        "FALLIDO",
-    }
+    if not isinstance(automatizacion, dict):
+        return False
+    estado = automatizacion.get("estado")
+    if estado == "FALLIDO":
+        return True
+    return estado in {"REVISION_REQUERIDA", "PENDIENTE_FACTURA"} and _extraccion_vigente(documento)
 
 
 class ReferenciaGREManualIn(BaseModel):
