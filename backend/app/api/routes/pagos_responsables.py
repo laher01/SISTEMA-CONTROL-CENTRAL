@@ -102,7 +102,7 @@ def _redondear(valor: Decimal) -> Decimal:
     return valor.quantize(CENTIMO, rounding=ROUND_HALF_UP)
 
 
-def _candidatos_gerencia(tenant_id: uuid.UUID) -> Subquery:
+def _candidatos_gerencia(tenant_id: uuid.UUID, desde: date, hasta: date, moneda: str) -> Subquery:
     gerente = aliased(Miembro)
     return (
         select(
@@ -139,6 +139,8 @@ def _candidatos_gerencia(tenant_id: uuid.UUID) -> Subquery:
         )
         .where(
             Expediente.tenant_id == tenant_id,
+            Expediente.fecha_emision.between(desde, hasta),
+            Expediente.moneda == moneda,
             Expediente.deleted_at.is_(None),
             Miembro.tenant_id == tenant_id,
             Miembro.rol == RolMiembro.USUARIO,
@@ -150,7 +152,7 @@ def _candidatos_gerencia(tenant_id: uuid.UUID) -> Subquery:
     )
 
 
-def _gerencia_resuelta(tenant_id: uuid.UUID) -> Subquery:
+def _gerencia_resuelta(tenant_id: uuid.UUID, desde: date, hasta: date, moneda: str) -> Subquery:
     """Resuelve el Gerente desde Organización y no exige que exista un pedido.
 
     Una relación compartida solo se resuelve cuando el expediente ya tiene un
@@ -158,21 +160,12 @@ def _gerencia_resuelta(tenant_id: uuid.UUID) -> Subquery:
     Se preservan también asignaciones explícitas históricas hechas antes de que
     la Organización tuviera estas relaciones.
     """
-    candidatos = _candidatos_gerencia(tenant_id)
-    conteos = (
-        select(
-            candidatos.c.expediente_id,
-            func.count(candidatos.c.gerente_id).label("cantidad"),
-        )
-        .group_by(candidatos.c.expediente_id)
-        .subquery()
-    )
-    candidato_unico = (
-        select(candidatos.c.gerente_id)
-        .where(candidatos.c.expediente_id == conteos.c.expediente_id)
-        .limit(1)
-        .scalar_subquery()
-    )
+    candidatos = _candidatos_gerencia(tenant_id, desde, hasta, moneda)
+    candidatos_contados = select(
+        candidatos.c.expediente_id,
+        candidatos.c.gerente_id,
+        func.count().over(partition_by=candidatos.c.expediente_id).label("cantidad"),
+    ).subquery()
     gerente_guardado = aliased(Miembro)
     # Expediente.gerente_id is a prior explicit financial attribution. Keep it
     # stable even if the current portfolio changes, so settled production is
@@ -188,22 +181,31 @@ def _gerencia_resuelta(tenant_id: uuid.UUID) -> Subquery:
             Expediente.id.label("expediente_id"),
             case(
                 (asignacion_guardada, Expediente.gerente_id),
-                (conteos.c.cantidad == 1, candidato_unico),
+                (candidatos_contados.c.cantidad == 1, candidatos_contados.c.gerente_id),
                 else_=Expediente.gerente_id,
             ).label("gerente_id"),
-            conteos.c.cantidad.label("gerentes_candidatos"),
         )
         .select_from(Expediente)
-        .outerjoin(conteos, Expediente.id == conteos.c.expediente_id)
+        .outerjoin(
+            candidatos_contados,
+            and_(
+                Expediente.id == candidatos_contados.c.expediente_id,
+                candidatos_contados.c.cantidad == 1,
+            ),
+        )
         .outerjoin(gerente_guardado, gerente_guardado.id == Expediente.gerente_id)
         .where(
+            Expediente.tenant_id == tenant_id,
+            Expediente.deleted_at.is_(None),
+            Expediente.fecha_emision.between(desde, hasta),
+            Expediente.moneda == moneda,
             or_(
                 asignacion_guardada,
                 and_(
                     Expediente.gerente_id.is_(None),
-                    conteos.c.cantidad == 1,
+                    candidatos_contados.c.cantidad == 1,
                 ),
-            )
+            ),
         )
         .subquery()
     )
@@ -220,7 +222,7 @@ def _calculo(
 ) -> dict[str, object]:
     _periodo(desde, hasta, moneda)
     usuario = Miembro
-    gerente_resuelto = _gerencia_resuelta(tenant_id)
+    gerente_resuelto = _gerencia_resuelta(tenant_id, desde, hasta, moneda)
     consulta = (
         select(
             usuario.responsable_id,
@@ -569,7 +571,7 @@ def resumen_equipo_responsable(
                 }
             )
 
-    gerente_proveedor = _gerencia_resuelta(tenant_id)
+    gerente_proveedor = _gerencia_resuelta(tenant_id, desde, hasta, moneda)
     resumen_proveedores = list(
         session.execute(
             select(
@@ -622,8 +624,8 @@ def resumen_equipo_responsable(
     # Hacer visibles expedientes sin atribución única y receptores aún no
     # autorizados. Ninguno se suma hasta que la causa esté resuelta.
     receptor_pendiente = aliased(Empresa)
-    gerente_pendiente = _gerencia_resuelta(tenant_id)
-    candidatos = _candidatos_gerencia(tenant_id)
+    gerente_pendiente = _gerencia_resuelta(tenant_id, desde, hasta, moneda)
+    candidatos = _candidatos_gerencia(tenant_id, desde, hasta, moneda)
     conteo_candidatos = (
         select(
             candidatos.c.expediente_id,
@@ -722,7 +724,7 @@ def resumen_equipo_responsable(
         sum((Decimal(fila["importe_total"]) for fila in pendientes_atribucion), Decimal("0"))
     )
 
-    gerente_usuario = _gerencia_resuelta(tenant_id)
+    gerente_usuario = _gerencia_resuelta(tenant_id, desde, hasta, moneda)
     resumen_usuarios = list(
         session.execute(
             select(

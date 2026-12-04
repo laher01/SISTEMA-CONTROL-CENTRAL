@@ -70,7 +70,7 @@ export function TablaProduccion({ filas, moneda, porUsuario, titulo }: {
 }) {
   const grupos = new Map<string, [Movimiento, ...Movimiento[]]>();
   for (const fila of filas) {
-    const clave = porUsuario ? JSON.stringify([fila.usuario_id, fila.receptor_id]) : fila.receptor_id;
+    const clave = porUsuario ? (fila.usuario_id ?? "") : fila.receptor_id;
     const grupo = grupos.get(clave);
     if (grupo) grupo.push(fila);
     else grupos.set(clave, [fila]);
@@ -94,17 +94,17 @@ export function TablaProduccion({ filas, moneda, porUsuario, titulo }: {
     <h3>{titulo}</h3>
     {filas.length === 0 ? <p>Sin movimiento en este bloque.</p> :
       <div style={{ overflowX: "auto" }}><table>
-        <thead><tr>{porUsuario && <th>Usuario</th>}<th>Empresa receptora</th>
+        <thead><tr><th>{porUsuario ? "Usuario" : "Empresa receptora"}</th>
           <th className="num">Expedientes</th><th className="num">Tipo A</th><th className="num">Tipo B</th>
           {mostrarSinTipo && <th className="num">Sin clasificación</th>}<th className="num">Total real</th>
         </tr></thead>
         <tbody>{ordenados.map((grupo) => {
           const [fila] = grupo;
-          return <tr key={JSON.stringify([porUsuario ? fila.usuario_id : null, fila.receptor_id])}>
-            {porUsuario && <td>{fila.usuario}</td>}<td>{fila.ruc} · {fila.empresa}</td>{celdas(grupo)}
+          return <tr key={porUsuario ? (fila.usuario_id ?? "") : fila.receptor_id}>
+            <td>{porUsuario ? fila.usuario : `${fila.ruc} · ${fila.empresa}`}</td>{celdas(grupo)}
           </tr>;
         })}</tbody>
-        <tfoot><tr><th scope="row" colSpan={porUsuario ? 2 : 1}>Subtotal</th>{celdas(filas)}</tr></tfoot>
+        <tfoot><tr><th scope="row">Subtotal</th>{celdas(filas)}</tr></tfoot>
       </table></div>}
   </section>;
 }
