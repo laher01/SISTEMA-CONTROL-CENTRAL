@@ -1,8 +1,10 @@
 """Consolidado de expedientes por receptor y por Responsable."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -82,3 +84,26 @@ def test_consolidado_clientes_y_responsables(
     assert responsables.json()["filas"][0]["registros"] == 3
     assert Decimal(responsables.json()["filas"][0]["monto_tipo_a"]) == Decimal("100.00")
     assert Decimal(responsables.json()["filas"][0]["monto_tipo_b"]) == Decimal("150.00")
+
+
+@pytest.mark.parametrize(
+    ("rol", "esperado"),
+    [
+        ("ADMINISTRADOR", 200),
+        ("GERENTE", 200),
+        ("SECRETARIA", 403),
+        ("RESPONSABLE", 403),
+        ("USUARIO", 403),
+        ("GESTOR", 403),
+        ("SUPERADMIN", 403),
+    ],
+)
+def test_consolidado_solo_roles_autorizados(
+    client: TestClient, auth_prueba: AuthPrueba, rol: str, esperado: int
+) -> None:
+    auth_prueba.contexto = replace(auth_prueba.contexto, rol=rol)
+    respuesta = client.get(
+        "/api/v1/pagos/consolidado",
+        params={"desde": "2026-10-01", "hasta": "2026-10-31"},
+    )
+    assert respuesta.status_code == esperado, respuesta.text
