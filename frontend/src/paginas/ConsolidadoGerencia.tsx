@@ -28,6 +28,9 @@ export default function ConsolidadoGerencia() {
   const resumen = useDatos<Resumen>(rangoValido ? conParametros("/api/v1/pagos/consolidado", { desde, hasta, moneda, agrupar: grupo }) : null);
   const actualGlobal = useDatos<Resumen>(conParametros("/api/v1/pagos/consolidado", { ...actual, moneda, agrupar: grupo }));
   const anteriorGlobal = useDatos<Resumen>(conParametros("/api/v1/pagos/consolidado", { ...anterior, moneda, agrupar: grupo }));
+  const filas = rangoValido ? (resumen.datos?.filas ?? []) : [];
+  const totalPorTipo = (campo: "monto_tipo_a" | "monto_tipo_b") =>
+    filas.reduce((centimos, fila) => centimos + Math.round(Number(fila[campo]) * 100), 0) / 100;
   return <section>
     <h3>Consolidado de compras</h3>
     <p className="tenue">Montos brutos de expedientes registrados. El total incluye los expedientes de proveedores sin clasificación.</p>
@@ -43,7 +46,11 @@ export default function ConsolidadoGerencia() {
       </select></label>
       <button type="button" onClick={() => { setDesde(actual.desde); setHasta(actual.hasta); setFiltrado(false); }}>Restablecer meses</button>
     </div>
-    <div className="tarjetas">
+    <div className="tarjetas" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 13rem), 1fr))" }}>
+      {rangoValido && !resumen.cargando && !resumen.error && resumen.datos && <>
+        <div className="tarjeta"><strong>Total Tipo A</strong><span className="cifra">{formatearMonto(moneda, totalPorTipo("monto_tipo_a"))}</span></div>
+        <div className="tarjeta"><strong>Total Tipo B</strong><span className="cifra">{formatearMonto(moneda, totalPorTipo("monto_tipo_b"))}</span></div>
+      </>}
       {filtrado ? <div className="tarjeta"><strong>Rango seleccionado</strong><span className="cifra">{formatearMonto(moneda, rangoValido ? (resumen.datos?.total ?? "0") : "0")}</span></div> : <>
         <div className="tarjeta"><strong>Mes actual</strong><span className="cifra">{formatearMonto(moneda, actualGlobal.datos?.total ?? "0")}</span></div>
         <div className="tarjeta"><strong>Mes anterior</strong><span className="cifra">{formatearMonto(moneda, anteriorGlobal.datos?.total ?? "0")}</span></div>
@@ -54,7 +61,7 @@ export default function ConsolidadoGerencia() {
     {rangoValido && !resumen.cargando && !resumen.error && resumen.datos && resumen.datos.filas.length === 0 && <p className="tenue">No hay expedientes registrados para el periodo y la agrupación seleccionados.</p>}
     <div className="tabla-responsive"><table><thead><tr>
       <th>{grupo === "CLIENTE" ? "Cliente receptor" : "Responsable"}</th><th>Registros</th><th className="num">Tipo A</th><th className="num">Tipo B</th><th className="num">Producción del periodo</th>
-    </tr></thead><tbody>{(rangoValido ? (resumen.datos?.filas ?? []) : []).map(f => <tr key={f.id}>
+    </tr></thead><tbody>{filas.map(f => <tr key={f.id}>
       <td>{f.codigo} · {f.nombre}</td><td>{f.registros}</td>
       <td className="num">{formatearMonto(moneda, f.monto_tipo_a)}</td>
       <td className="num">{formatearMonto(moneda, f.monto_tipo_b)}</td>
