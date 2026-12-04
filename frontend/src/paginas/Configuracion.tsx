@@ -1,6 +1,6 @@
 import InspeccionTenant from "./InspeccionTenant";
 import PanelPaginaWeb from "./PanelPaginaWeb";
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { eliminar, enviarJson, obtener, useDatos } from "../api";
 import type {
@@ -176,6 +176,11 @@ function ConfiguracionAccesoPanel() {
   const [rol, setRol] = useState<RolMiembro>("USUARIO");
   const [mensaje, setMensaje] = useState("");
   const [desbloqueando, setDesbloqueando] = useState<string | null>(null);
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const reloj = window.setInterval(() => setAhora(Date.now()), 5000);
+    return () => window.clearInterval(reloj);
+  }, []);
   const [nuevoNombre, setNuevoNombre] = useState("");
   const [nuevoCodigo, setNuevoCodigo] = useState("");
   const [nuevoRol, setNuevoRol] = useState<"GERENTE" | "SECRETARIA">("GERENTE");
@@ -527,7 +532,7 @@ function ConfiguracionAccesoPanel() {
                 >
                   Restablecer clave
                 </button>
-                {cuenta.bloqueado_hasta && Date.parse(cuenta.bloqueado_hasta) > Date.now() && (
+                {cuenta.bloqueado_hasta && Date.parse(cuenta.bloqueado_hasta) > ahora && (
                   <button type="button" className="desbloquear-cuenta" disabled={desbloqueando !== null}
                     onClick={async () => {
                       setDesbloqueando(cuenta.id);
