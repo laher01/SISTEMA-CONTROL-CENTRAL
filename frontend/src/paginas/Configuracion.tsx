@@ -532,27 +532,26 @@ function ConfiguracionAccesoPanel() {
                 >
                   Restablecer clave
                 </button>
-                {cuenta.bloqueado_hasta && Date.parse(cuenta.bloqueado_hasta) > ahora && (
-                  <button type="button" className="desbloquear-cuenta" disabled={desbloqueando !== null}
-                    onClick={async () => {
-                      setDesbloqueando(cuenta.id);
-                      setMensaje("");
-                      try {
-                        await enviarJson<CuentaAccesoAdmin>(
-                          `/api/v1/configuracion/acceso/cuentas/${cuenta.id}/desbloquear`,
-                          "POST",
-                        );
-                        setMensaje(`Bloqueo temporal retirado para ${cuenta.login}.`);
-                        recargarCuentas();
-                      } catch (err) {
-                        setMensaje(err instanceof Error ? err.message : String(err));
-                      } finally {
-                        setDesbloqueando(null);
-                      }
-                    }}>
-                    {desbloqueando === cuenta.id ? "Desbloqueando…" : "Quitar bloqueo temporal"}
-                  </button>
-                )}
+                <button type="button" className="desbloquear-cuenta"
+                  disabled={desbloqueando !== null || !cuenta.bloqueado_hasta || Date.parse(cuenta.bloqueado_hasta) <= ahora}
+                  onClick={async () => {
+                    setDesbloqueando(cuenta.id);
+                    setMensaje("");
+                    try {
+                      await enviarJson<CuentaAccesoAdmin>(
+                        `/api/v1/configuracion/acceso/cuentas/${cuenta.id}/desbloquear`,
+                        "POST",
+                      );
+                      setMensaje(`Bloqueo temporal retirado para ${cuenta.login}.`);
+                      recargarCuentas();
+                    } catch (err) {
+                      setMensaje(err instanceof Error ? err.message : String(err));
+                    } finally {
+                      setDesbloqueando(null);
+                    }
+                  }}>
+                  {desbloqueando === cuenta.id ? "Desbloqueando…" : "Quitar bloqueo temporal"}
+                </button>
               </td>
             </tr>
           ))}
