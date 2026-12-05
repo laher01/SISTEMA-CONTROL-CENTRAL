@@ -613,7 +613,7 @@ function OrganizacionAdmin({ permiteRevisionEmisores }: { permiteRevisionEmisore
                 setMiembroEditando(null);
                 setCodigo("");
                 setNombre("");
-                setRol(pestanaAdmin === "GESTOR" ? "USUARIO" : pestanaAdmin);
+                setRol(pestanaAdmin);
                 setPorcentajeConAgente(pestanaAdmin === "USUARIO" ? "1.5" : "");
                 setPorcentajeSinAgente(pestanaAdmin === "USUARIO" ? "1.5" : "");
               }}>Cancelar</button>
