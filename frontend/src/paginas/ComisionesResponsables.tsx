@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePeriodoPedidos } from "./ProduccionPedidos";
 
 import { conParametros, enviarJson, useDatos } from "../api";
 import { formatearMonto } from "../formato";
@@ -54,12 +55,11 @@ type Pago = {
 };
 type Cambio = { fecha: string; datos: { actor?: string; anterior?: string; nuevo?: string; motivo?: string } };
 
-function mesActual() {
-  const ahora = new Date();
-  const anio = ahora.getFullYear();
-  const mes = String(ahora.getMonth() + 1).padStart(2, "0");
-  const ultimo = new Date(anio, ahora.getMonth() + 1, 0).getDate();
-  return { desde: `${anio}-${mes}-01`, hasta: `${anio}-${mes}-${ultimo}` };
+function rangoDelMes(mes: string) {
+  const anio = Number(mes.slice(0, 4));
+  const numero = Number(mes.slice(5, 7));
+  const ultimo = new Date(Date.UTC(anio, numero, 0)).getUTCDate();
+  return { desde: `${mes}-01`, hasta: `${mes}-${ultimo}` };
 }
 
 function Historial({ fila }: { fila: Fila }) {
@@ -78,9 +78,11 @@ function Historial({ fila }: { fila: Fila }) {
 }
 
 export default function ComisionesResponsables({ sesion }: { sesion: SesionActual }) {
-  const inicial = mesActual();
-  const [desde, setDesde] = useState(inicial.desde);
-  const [hasta, setHasta] = useState(inicial.hasta);
+  const periodo = usePeriodoPedidos(true);
+  const inicial = periodo.datos?.mes ? rangoDelMes(periodo.datos.mes) : { desde: "", hasta: "" };
+  const [rango, setRango] = useState<{ desde: string; hasta: string } | null>(null);
+  const { desde, hasta } = rango ?? inicial;
+  const rangoValido = Boolean(desde && hasta && desde <= hasta);
   const [moneda, setMoneda] = useState<"PEN" | "USD">("PEN");
   const [responsableSeleccionado, setResponsableSeleccionado] = useState("");
   const [gerenteSeleccionado, setGerenteSeleccionado] = useState("");
@@ -103,11 +105,11 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
   const [movimientos, setMovimientos] = useState<Record<string, Array<{ id: string; fecha: string; monto: string; referencia: string }>>>({});
   const [fechaPago, setFechaPago] = useState(() => new Date().toLocaleDateString("en-CA"));
   const { datos, error, cargando, recargar } = useDatos<Resumen>(
-    conParametros("/api/v1/pagos-responsables/resumen", { desde, hasta, moneda }),
+    rangoValido ? conParametros("/api/v1/pagos-responsables/resumen", { desde, hasta, moneda }) : null,
   );
   const esGerente = sesion.rol === "GERENTE";
   const vistaResumida = (sesion.rol === "ADMINISTRADOR" || esGerente) && Boolean(responsableSeleccionado);
-  const equipo = useDatos<EquipoPago>(vistaResumida
+  const equipo = useDatos<EquipoPago>(vistaResumida && rangoValido
     ? conParametros("/api/v1/pagos-responsables/equipo-resumen", {
       desde, hasta, moneda, responsable_id: responsableSeleccionado,
     })
@@ -117,6 +119,11 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
     id: string; responsable_id: string; gerente_id: string; desde: string; hasta: string;
     moneda: string; produccion: string; comision: string; estado: string; observacion: string;
   }>>("/api/v1/pagos-responsables/solicitudes-cobro");
+  const solicitudesDelPeriodo = (solicitudesCobro.datos ?? []).filter(s =>
+    s.estado === "SOLICITADA" && s.moneda === moneda &&
+    s.desde >= desde && s.hasta <= hasta &&
+    (!responsableSeleccionado || s.responsable_id === responsableSeleccionado)
+  );
   const pagosFiltrados = (pagos.datos ?? []).filter(p =>
     (!responsableSeleccionado || p.responsable_id === responsableSeleccionado) &&
     p.moneda === moneda && p.periodo_desde >= desde && p.periodo_hasta <= hasta
@@ -278,22 +285,12 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
       periodo seleccionado. Los pedidos se comparan por meses comprendidos, incluso
       cuando el rango es parcial. Exceder un pedido genera aviso y no impide el pago.
     </p>
-    <div className="filtros">
-      <label>Desde <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} /></label>
-      <label>Hasta <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} /></label>
+    <div className="filtros pagos-filtros-periodo">
+      <label>Desde <input type="date" value={desde} onChange={(e) => setRango({ desde: e.target.value, hasta })} /></label>
+      <label>Hasta <input type="date" value={hasta} onChange={(e) => setRango({ desde, hasta: e.target.value })} /></label>
       <label>Moneda <select value={moneda} onChange={(e) => setMoneda(e.target.value as "PEN" | "USD")}>
         <option value="PEN">PEN</option><option value="USD">USD</option>
       </select></label>
-    </div>
-  {solicitudesCobro.datos?.some((s) => s.estado === "SOLICITADA" && s.moneda === moneda) && <section className="panel-configuracion">
-    <h4>Solicitudes de cobro recibidas de Responsables</h4>
-    <p className="tenue">Son solicitudes informativas de cobro; no programan ni confirman el pago automáticamente.</p>
-    {solicitudesCobro.datos.filter((s) => s.estado === "SOLICITADA" && s.moneda === moneda).map((s) => <p key={s.id}>
-      {responsables.find((r) => r[0] === s.responsable_id)?.[1] ?? "Responsable"} · {s.desde}–{s.hasta} ·
-      {" "}Producción {formatearMonto(moneda, s.produccion)} · Comisión solicitada {formatearMonto(moneda, s.comision)}
-    </p>)}
-  </section>}
-    <div className="filtros">
       <label>Responsable activo
         <select aria-label="Seleccionar Responsable" value={responsableSeleccionado}
           onChange={e => {
@@ -308,18 +305,42 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
           </option>)}
         </select>
       </label>
+      <button type="button" disabled={!periodo.datos?.mes || rango === null} onClick={() => setRango(null)}>Volver al mes activo</button>
     </div>
+    {periodo.cargando && rango === null && <p>Cargando mes activo…</p>}
+    {periodo.error && <p role="alert">{periodo.error} <button type="button" onClick={periodo.recargar}>Reintentar</button></p>}
+    {!periodo.cargando && !rangoValido && <p role="alert">Elige un rango de fechas válido.</p>}
+    {rangoValido && <>
     {cargando && <p>Cargando producción…</p>}
     {error && <p role="alert">{error} <button type="button" onClick={recargar}>Reintentar</button></p>}
-    {datos && !error && !cargando && <div className="resumen-carga">
-      <strong>Producción total: {formatearMonto(moneda, datos?.total_produccion ?? "0")}</strong>
-      {" · "}
-      <strong>Total a pagar por comisiones: {formatearMonto(moneda, datos?.total_comisiones ?? "0")}</strong>
+    {datos && !error && !cargando && <div className="pagos-tarjetas-periodo">
+      <div className="tarjeta">
+        <span>Producción total</span>
+        <strong>{formatearMonto(moneda, datos.total_produccion)}</strong>
+      </div>
+      <div className="tarjeta pagos-tarjeta-destacada">
+        <span>Total a pagar por comisiones</span>
+        <strong>{formatearMonto(moneda, datos.total_comisiones)}</strong>
+      </div>
+      {responsableSeleccionado && <>
+        <div className="tarjeta">
+          <span>Producción atribuida al Responsable</span>
+          <strong>{formatearMonto(moneda, produccionResponsable)}</strong>
+        </div>
+        <div className="tarjeta">
+          <span>Comisión autorizada del Responsable</span>
+          <strong>{formatearMonto(moneda, comisionResponsable)}</strong>
+        </div>
+      </>}
     </div>}
-    {datos && !error && !cargando && responsableSeleccionado && <p className="resumen-carga">
-      <strong>Responsable seleccionado · Producción atribuida: {formatearMonto(moneda, produccionResponsable)}</strong>
-      {" · "}<strong>Comisión autorizada: {formatearMonto(moneda, comisionResponsable)}</strong>
-    </p>}
+  {solicitudesDelPeriodo.length > 0 && <section className="panel-configuracion">
+    <h4>Solicitudes de cobro recibidas de Responsables</h4>
+    <p className="tenue">Son solicitudes informativas de cobro; no programan ni confirman el pago automáticamente.</p>
+    {solicitudesDelPeriodo.map((s) => <p key={s.id}>
+      {responsables.find((r) => r[0] === s.responsable_id)?.[1] ?? "Responsable"} · {s.desde}–{s.hasta} ·
+      {" "}Producción {formatearMonto(moneda, s.produccion)} · Comisión solicitada {formatearMonto(moneda, s.comision)}
+    </p>)}
+  </section>}
     {sesion.rol === "GERENTE" && Number(datos?.total_pendiente_atribucion ?? 0) > 0 && <section className="panel-configuracion">
       <h4>Producción histórica pendiente de atribución</h4>
       <p className="tenue">Desglose referencial por cliente. Las comisiones mostradas aquí NO son saldos
@@ -492,5 +513,6 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
         </td>
       </tr>)}</tbody>
     </table></div>
+    </>}
   </>;
 }
