@@ -109,6 +109,8 @@ def test_consolidado_solo_roles_autorizados(
     assert respuesta.status_code == esperado, respuesta.text
 
 
-def test_secretaria_no_accede_a_operaciones_de_pagos(client: TestClient, auth_prueba: AuthPrueba) -> None:
+def test_secretaria_no_accede_a_operaciones_de_pagos(
+    client: TestClient, auth_prueba: AuthPrueba
+) -> None:
     auth_prueba.contexto = replace(auth_prueba.contexto, rol="SECRETARIA")
     assert client.get("/api/v1/pagos/clientes").status_code == 403
