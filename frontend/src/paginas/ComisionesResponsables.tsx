@@ -373,6 +373,16 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
       {esGerente && equipo.datos?.gerentes.map(g => <p key={g.gerente_id}>
         {g.gerente_codigo} · {g.gerente_nombre}
       </p>)}
+      {!esGerente && Boolean(equipo.datos?.gerentes.length) && (
+        <div className="tabla-responsive"><table>
+          <thead><tr><th>Gerente</th><th>Producción</th><th>Comisión del Responsable</th></tr></thead>
+          <tbody>{equipo.datos?.gerentes.map(g => <tr key={g.gerente_id}>
+            <td>{g.gerente_codigo} · {g.gerente_nombre}</td>
+            <td>{formatearMonto(moneda, g.produccion)}</td>
+            <td>{formatearMonto(moneda, g.comision)}</td>
+          </tr>)}</tbody>
+        </table></div>
+      )}
       {!esGerente && Boolean(equipo.datos?.gerentes.length) && <label>Gerencia
         <select value={gerenteSeleccionado} onChange={e => {
           setGerenteSeleccionado(e.target.value);
@@ -380,7 +390,7 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
         }}>
           <option value="">Resumen del Responsable</option>
           {equipo.datos?.gerentes.map(g => <option key={g.gerente_id} value={g.gerente_id}>
-            {g.gerente_codigo} · {g.gerente_nombre} · {formatearMonto(moneda, g.comision)} de comisión
+            {g.gerente_codigo} · {g.gerente_nombre}
           </option>)}
         </select>
       </label>}

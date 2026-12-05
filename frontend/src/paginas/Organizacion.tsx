@@ -203,8 +203,8 @@ function OrganizacionAdmin({ permiteRevisionEmisores }: { permiteRevisionEmisore
   const [codigo, setCodigo] = useState("");
   const [nombre, setNombre] = useState("");
   const [rol, setRol] = useState<RolMiembro>("RESPONSABLE");
-  const [porcentajeConAgente, setPorcentajeConAgente] = useState("1.5");
-  const [porcentajeSinAgente, setPorcentajeSinAgente] = useState("1.5");
+  const [porcentajeConAgente, setPorcentajeConAgente] = useState("");
+  const [porcentajeSinAgente, setPorcentajeSinAgente] = useState("");
   const [miembroEditando, setMiembroEditando] = useState<string | null>(null);
   const [usuarioId, setUsuarioId] = useState("");
   const [filtroResponsable, setFiltroResponsable] = useState("");
@@ -328,8 +328,8 @@ function OrganizacionAdmin({ permiteRevisionEmisores }: { permiteRevisionEmisore
           codigo,
           nombre,
           rol,
-          porcentaje_con_agente: rol === "USUARIO" ? porcentajeConAgente : null,
-          porcentaje_sin_agente: rol === "USUARIO" ? porcentajeSinAgente : null,
+          porcentaje_con_agente: rol === "USUARIO" || rol === "RESPONSABLE" ? porcentajeConAgente || null : null,
+          porcentaje_sin_agente: rol === "USUARIO" || rol === "RESPONSABLE" ? porcentajeSinAgente || null : null,
         });
         setMensaje("Miembro actualizado.");
       } else {
@@ -337,8 +337,8 @@ function OrganizacionAdmin({ permiteRevisionEmisores }: { permiteRevisionEmisore
           codigo,
           nombre,
           rol,
-          porcentaje_con_agente: rol === "USUARIO" ? porcentajeConAgente : null,
-          porcentaje_sin_agente: rol === "USUARIO" ? porcentajeSinAgente : null,
+          porcentaje_con_agente: rol === "USUARIO" || rol === "RESPONSABLE" ? porcentajeConAgente || null : null,
+          porcentaje_sin_agente: rol === "USUARIO" || rol === "RESPONSABLE" ? porcentajeSinAgente || null : null,
         });
         setCredencial(alta.credencial);
         setMensaje("Miembro creado. Entrega la clave temporal de forma segura.");
@@ -346,8 +346,8 @@ function OrganizacionAdmin({ permiteRevisionEmisores }: { permiteRevisionEmisore
       setCodigo("");
       setNombre("");
       setRol(pestanaAdmin === "GESTOR" ? "USUARIO" : pestanaAdmin);
-      setPorcentajeConAgente("1.5");
-      setPorcentajeSinAgente("1.5");
+      setPorcentajeConAgente(pestanaAdmin === "USUARIO" ? "1.5" : "");
+      setPorcentajeSinAgente(pestanaAdmin === "USUARIO" ? "1.5" : "");
       setMiembroEditando(null);
       recargar();
       recargarGestores();
@@ -442,7 +442,7 @@ function OrganizacionAdmin({ permiteRevisionEmisores }: { permiteRevisionEmisore
       <div className="acciones" role="tablist" aria-label="Niveles de la organización">
         {(["GERENTE", "SECRETARIA", "RESPONSABLE", "USUARIO", "GESTOR"] as const).map((p) => (
           <button key={p} type="button" role="tab" aria-selected={pestanaAdmin === p}
-            onClick={() => { setPestanaAdmin(p); setMiembroEditando(null); setGestorEditando(null); setRol(p === "GESTOR" ? "USUARIO" : p); }}>
+            onClick={() => { setPestanaAdmin(p); setPorcentajeConAgente(p === "USUARIO" ? "1.5" : ""); setPorcentajeSinAgente(p === "USUARIO" ? "1.5" : ""); setMiembroEditando(null); setGestorEditando(null); setRol(p === "GESTOR" ? "USUARIO" : p); }}>
             {p === "GERENTE" ? "Gerencia" : p === "SECRETARIA" ? "Secretaría" : p === "RESPONSABLE" ? "Responsables" : p === "USUARIO" ? "Usuarios" : "Gestores"}
           </button>
         ))}
@@ -591,19 +591,19 @@ function OrganizacionAdmin({ permiteRevisionEmisores }: { permiteRevisionEmisore
             >
               {ROLES.filter((r) => r === pestanaAdmin).map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
-            {rol === "USUARIO" && (
+            {(rol === "USUARIO" || rol === "RESPONSABLE") && (
               <>
               <label>
                 % con agente de retención
                 <input type="number" step="0.0001" min="0" max="100"
                   value={porcentajeConAgente}
-                  onChange={(e) => setPorcentajeConAgente(e.target.value)} required />
+                  onChange={(e) => setPorcentajeConAgente(e.target.value)} required={rol === "USUARIO"} />
               </label>
               <label>
                 % sin agente de retención
                 <input type="number" step="0.0001" min="0" max="100"
                   value={porcentajeSinAgente}
-                  onChange={(e) => setPorcentajeSinAgente(e.target.value)} required />
+                  onChange={(e) => setPorcentajeSinAgente(e.target.value)} required={rol === "USUARIO"} />
               </label>
               </>
             )}
@@ -613,9 +613,9 @@ function OrganizacionAdmin({ permiteRevisionEmisores }: { permiteRevisionEmisore
                 setMiembroEditando(null);
                 setCodigo("");
                 setNombre("");
-                setRol("USUARIO");
-                setPorcentajeConAgente("1.5");
-      setPorcentajeSinAgente("1.5");
+                setRol(pestanaAdmin);
+                setPorcentajeConAgente(pestanaAdmin === "USUARIO" ? "1.5" : "");
+                setPorcentajeSinAgente(pestanaAdmin === "USUARIO" ? "1.5" : "");
               }}>Cancelar</button>
             )}
           </form>
@@ -634,7 +634,7 @@ function OrganizacionAdmin({ permiteRevisionEmisores }: { permiteRevisionEmisore
               {miembrosVisibles.map((m) => (
                 <tr key={m.id}>
                   <td>{m.codigo}</td><td>{m.nombre}</td><td>{m.rol}</td>
-                  <td>{m.rol === "USUARIO" ? (m.porcentaje_con_agente ?? m.porcentaje_produccion ?? "0") + "%" : "—"}</td>
+                  <td>{m.rol === "USUARIO" ? (m.porcentaje_con_agente ?? m.porcentaje_produccion ?? "0") + "%" : m.rol === "RESPONSABLE" && m.porcentaje_con_agente !== null ? m.porcentaje_con_agente + "%" : m.rol === "RESPONSABLE" && m.porcentaje_sin_agente !== null ? m.porcentaje_sin_agente + "%" : "—"}</td>
                   <td>{m.rol === "USUARIO" ? (m.porcentaje_sin_agente ?? m.porcentaje_produccion ?? "0") + "%" : "—"}</td>
                   {pestanaAdmin === "USUARIO" && <td>
                     {responsables.find((r) => r.id === m.responsable_id)?.nombre ??
@@ -649,8 +649,8 @@ function OrganizacionAdmin({ permiteRevisionEmisores }: { permiteRevisionEmisore
                       setCodigo(m.codigo);
                       setNombre(m.nombre);
                       setRol(m.rol);
-                      setPorcentajeConAgente(m.porcentaje_con_agente ?? m.porcentaje_produccion ?? "1.5");
-                      setPorcentajeSinAgente(m.porcentaje_sin_agente ?? m.porcentaje_produccion ?? "1.5");
+                      setPorcentajeConAgente(m.porcentaje_con_agente ?? m.porcentaje_produccion ?? (m.rol === "USUARIO" ? "1.5" : ""));
+                      setPorcentajeSinAgente(m.porcentaje_sin_agente ?? m.porcentaje_produccion ?? (m.rol === "USUARIO" ? "1.5" : ""));
                     }}>Editar</button>{" "}
                     <button type="button" onClick={() => void restablecerMiembro(m)}>
                       Restablecer acceso

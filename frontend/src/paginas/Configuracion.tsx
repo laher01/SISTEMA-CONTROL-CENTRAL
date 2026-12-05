@@ -156,19 +156,19 @@ function ConfiguracionAccesoPanel() {
     "/api/v1/configuracion/acceso",
   );
   const {
-    datos: correos,
+    datos: correos, error: errorCorreos,
     recargar: recargarCorreos,
   } = useDatos<CorreoAutorizado[]>("/api/v1/configuracion/acceso/correos");
   const {
-    datos: solicitudes,
+    datos: solicitudes, error: errorSolicitudes,
     recargar: recargarSolicitudes,
   } = useDatos<SolicitudAcceso[]>("/api/v1/configuracion/acceso/solicitudes");
   const {
-    datos: cuentas,
+    datos: cuentas, error: errorCuentas,
     recargar: recargarCuentas,
   } = useDatos<CuentaAccesoAdmin[]>("/api/v1/configuracion/acceso/cuentas");
   const {
-    datos: sesiones,
+    datos: sesiones, error: errorSesiones,
     recargar: recargarSesiones,
   } = useDatos<SesionAccesoAdmin[]>("/api/v1/configuracion/acceso/sesiones");
 
@@ -266,7 +266,20 @@ function ConfiguracionAccesoPanel() {
         protección externa está vigente.
       </p>
       {cargando && <p>Cargando…</p>}
-      {error && <p className="error">{error}</p>}
+      {(error || errorCorreos || errorSolicitudes || errorCuentas || errorSesiones) && (
+        <p role="alert" className="error">
+          {[error && "Política de acceso", errorCorreos && "Correos autorizados",
+            errorSolicitudes && "Solicitudes", errorCuentas && "Cuentas", errorSesiones && "Sesiones"]
+            .filter(Boolean).join(", ")}. {error || errorCorreos || errorSolicitudes || errorCuentas || errorSesiones}
+          {" "}<button type="button" onClick={() => {
+            if (error) recargar();
+            if (errorCorreos) recargarCorreos();
+            if (errorSolicitudes) recargarSolicitudes();
+            if (errorCuentas) recargarCuentas();
+            if (errorSesiones) recargarSesiones();
+          }}>Reintentar</button>
+        </p>
+      )}
       {mensaje && <p className="error">{mensaje}</p>}
 
       {config && (
@@ -927,7 +940,7 @@ function NotificacionesPanel() {
 }
 
 function EmpresasRegistradasPanel() {
-  const { datos, error, cargando, recargar } = useDatos<Empresa[]>("/api/v1/empresas");
+  const { datos, error, cargando, recargar } = useDatos<Empresa[]>("/api/v1/empresas/registradas");
   const [seleccionadas, setSeleccionadas] = useState<string[]>([]);
   const [buscar, setBuscar] = useState("");
   const [mensaje, setMensaje] = useState("");
@@ -1006,7 +1019,7 @@ function EmpresasRegistradasPanel() {
       </div>
 
       {cargando && <p>Cargando…</p>}
-      {error && <p className="error">{error}</p>}
+      {error && <p role="alert" className="error">{error} <button type="button" onClick={recargar}>Reintentar</button></p>}
       {mensaje && <p>{mensaje}</p>}
 
       <table>

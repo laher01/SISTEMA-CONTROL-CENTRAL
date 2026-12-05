@@ -211,6 +211,13 @@ def _gerencia_resuelta(tenant_id: uuid.UUID, desde: date, hasta: date, moneda: s
     )
 
 
+def _tasa_responsable(responsable: Miembro | None, es_agente: bool) -> Decimal:
+    tasa = None
+    if responsable is not None:
+        tasa = responsable.porcentaje_con_agente if es_agente else responsable.porcentaje_sin_agente
+    return tasa if tasa is not None else Decimal("3.0" if es_agente else "3.5")
+
+
 def _calculo(
     session: SessionDep,
     tenant_id: uuid.UUID,
@@ -315,9 +322,7 @@ def _calculo(
         importe = Decimal(base)
         regla = reglas.get((rid, cid))
         porcentaje = (
-            Decimal(regla.porcentaje)
-            if regla
-            else (Decimal("3.0") if es_agente else Decimal("3.5"))
+            Decimal(regla.porcentaje) if regla else _tasa_responsable(responsable, es_agente)
         )
         comision = _redondear(importe * porcentaje / Decimal("100"))
         pedido_base = pedidos.get((rid, cid), Decimal("0"))
@@ -457,12 +462,14 @@ def resumen(
                 "cliente_nombre": nombre,
                 "produccion": str(_redondear(Decimal(importe))),
                 "porcentaje": str(
-                    reglas.get((rid, cid), Decimal("3.0") if retencion else Decimal("3.5"))
+                    reglas.get((rid, cid), _tasa_responsable(responsables.get(rid), retencion))
                 ),
                 "comision_referencial": str(
                     _redondear(
                         Decimal(importe)
-                        * reglas.get((rid, cid), Decimal("3.0") if retencion else Decimal("3.5"))
+                        * reglas.get(
+                            (rid, cid), _tasa_responsable(responsables.get(rid), retencion)
+                        )
                         / Decimal("100")
                     )
                 ),
@@ -1105,7 +1112,7 @@ def modificar_comision(
             status.HTTP_403_FORBIDDEN,
             "Las comisiones personalizadas globales requieren Administración",
         )
-    _responsable(session, tenant_id, datos.responsable_id)
+    responsable = _responsable(session, tenant_id, datos.responsable_id)
     cliente = session.get(Empresa, datos.cliente_id)
     if cliente is None or cliente.tenant_id != tenant_id or cliente.deleted_at is not None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Cliente inválido")
@@ -1119,7 +1126,7 @@ def modificar_comision(
     anterior = (
         Decimal(regla.porcentaje)
         if regla is not None
-        else Decimal("3.0" if cliente.agente_retencion else "3.5")
+        else _tasa_responsable(responsable, cliente.agente_retencion)
     )
     if regla is None:
         regla = ComisionResponsableRegla(
