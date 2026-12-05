@@ -29,8 +29,15 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
   const [pestana, setPestana] = useState<PestanaPagos>("PEDIDOS");
   const [mesLiquidacion, setMesLiquidacion] = useState(mesActual());
   const [mesElegido, setMes] = useState<string | null>(null);
-  const periodo = usePeriodoPedidos(pestana === "PEDIDOS" || pestana === "COBROS");
+  const periodo = usePeriodoPedidos(pestana === "PEDIDOS");
   const mes = mesElegido ?? periodo.datos?.mes ?? mesActual();
+  const [mesCartera, setMesCartera] = useState(() =>
+    new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Lima", year: "numeric", month: "2-digit" }).format(new Date())
+  );
+  const [porRangoCartera, setPorRangoCartera] = useState(false);
+  const [desdeCartera, setDesdeCartera] = useState("");
+  const [hastaCartera, setHastaCartera] = useState("");
+  const rangoCarteraValido = Boolean(desdeCartera && hastaCartera && desdeCartera <= hastaCartera);
   const [moneda, setMoneda] = useState<"PEN" | "USD">("PEN");
   const [usuarioId, setUsuarioId] = useState("");
   const [mensaje, setMensaje] = useState("");
@@ -52,7 +59,12 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
     conParametros("/api/v1/pagos/pedidos", { mes, moneda }),
   );
   const cartera = useDatos<CarteraClientesResumen>(
-    sesion.rol === "GERENTE" ? null : conParametros("/api/v1/pagos/clientes/resumen", { mes, moneda }),
+    sesion.rol === "ADMINISTRADOR" && pestana === "COBROS" &&
+      (porRangoCartera ? rangoCarteraValido : Boolean(mesCartera))
+      ? conParametros("/api/v1/pagos/clientes/resumen", {
+        ...(porRangoCartera ? { desde: desdeCartera, hasta: hastaCartera } : { mes: mesCartera }),
+        moneda, incluir_arrastre: "false",
+      }) : null,
   );
 
   const pedidosVigentes = (pedidos.datos ?? []).filter((p) => p.estado !== "CANCELADO");
@@ -120,7 +132,7 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
         </button>}
       </div>
 
-      {(pestana === "PEDIDOS" || (pestana === "COBROS" && sesion.rol === "ADMINISTRADOR")) && (
+      {pestana === "PEDIDOS" && (
         <div className="filtros pagos-filtros-periodo">
           <label>
             Mes
@@ -184,8 +196,26 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
       </>}
 
       {pestana === "COBROS" && sesion.rol === "ADMINISTRADOR" && (
+        <>
+        <div className="filtros pagos-filtros-periodo">
+          <label>Periodo <select value={porRangoCartera ? "rango" : "mes"}
+            onChange={e => setPorRangoCartera(e.target.value === "rango")}>
+            <option value="mes">Mes</option>
+            <option value="rango">Rango de fechas</option>
+          </select></label>
+          {porRangoCartera ? <>
+            <label>Desde <input type="date" value={desdeCartera} onChange={e => setDesdeCartera(e.target.value)} /></label>
+            <label>Hasta <input type="date" value={hastaCartera} onChange={e => setHastaCartera(e.target.value)} /></label>
+          </> : <label>Mes <input type="month" value={mesCartera} onChange={e => setMesCartera(e.target.value)} /></label>}
+          <label>Moneda <select value={moneda} onChange={e => setMoneda(e.target.value as "PEN" | "USD")}>
+            <option value="PEN">PEN</option><option value="USD">USD</option>
+          </select></label>
+        </div>
+        {(porRangoCartera ? !rangoCarteraValido : !mesCartera)
+          ? <p>Selecciona un periodo válido.</p>
+          : cartera.cargando ? <p role="status">Cargando cartera…</p> :
         <CobrosClientes
-          mes={mes}
+          mes={porRangoCartera ? `${desdeCartera} al ${hastaCartera}` : mesCartera}
           moneda={moneda}
           resumen={cartera.datos}
           clientes={clientes.datos ?? []}
@@ -195,7 +225,8 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
             setMensaje("Cartera de clientes actualizada.");
           }}
           alMensaje={setMensaje}
-        />
+        />}
+        </>
       )}
 
       {pestana === "CONSOLIDADO" && <ConsolidadoGerencia />}
@@ -631,19 +662,15 @@ function CobrosClientes({
     <>
       <div className="pagos-tarjetas-periodo">
         <div className="tarjeta">
-          <span>Compras del mes</span>
+          <span>Compras del periodo</span>
           <strong>{formatearMonto(moneda, resumen?.total_compras_mes ?? "0")}</strong>
         </div>
         <div className="tarjeta">
-          <span>Saldo anterior</span>
-          <strong>{formatearMonto(moneda, resumen?.total_saldo_anterior ?? "0")}</strong>
-        </div>
-        <div className="tarjeta">
-          <span>Abonos del mes</span>
+          <span>Abonos del periodo</span>
           <strong>{formatearMonto(moneda, resumen?.total_abonos_mes ?? "0")}</strong>
         </div>
         <div className="tarjeta pagos-tarjeta-destacada">
-          <span>Saldo por cobrar</span>
+          <span>Saldo del periodo</span>
           <strong>{formatearMonto(moneda, resumen?.total_saldo ?? "0")}</strong>
         </div>
       </div>
@@ -664,10 +691,9 @@ function CobrosClientes({
           <tr>
             <th>Cliente</th>
             <th>Agente retención</th>
-            <th className="num">Compras mes</th>
-            <th className="num">Saldo anterior</th>
-            <th className="num">Abonos mes</th>
-            <th className="num">Saldo total</th>
+            <th className="num">Compras del periodo</th>
+            <th className="num">Abonos del periodo</th>
+            <th className="num">Saldo del periodo</th>
           </tr>
         </thead>
         <tbody>
@@ -689,7 +715,6 @@ function CobrosClientes({
                 />
               </td>
               <td className="num">{formatearMonto(fila.moneda, fila.compras_mes)}</td>
-              <td className="num">{formatearMonto(fila.moneda, fila.saldo_anterior)}</td>
               <td className="num">{formatearMonto(fila.moneda, fila.abonos_mes)}</td>
               <td className="num">{formatearMonto(fila.moneda, fila.saldo_total)}</td>
             </tr>

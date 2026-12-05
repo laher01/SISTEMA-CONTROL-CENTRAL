@@ -544,8 +544,11 @@ def resumen_clientes(
     session: SessionDep,
     tenant_id: TenantDep,
     auth: OperativeAuthDep,
-    mes: str,
+    mes: str | None = None,
     moneda: str = "PEN",
+    desde: date | None = None,
+    hasta: date | None = None,
+    incluir_arrastre: bool = True,
 ) -> CarteraClientesResumen:
     _validar_acceso(auth.rol)
     if auth.rol == RolMiembro.GERENTE:
@@ -555,7 +558,10 @@ def resumen_clientes(
         )
     if moneda not in {"PEN", "USD"}:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Moneda inválida")
-    desde, hasta = _rango_mes(mes)
+    if desde is None and hasta is None and mes is not None:
+        desde, hasta = _rango_mes(mes)
+    if desde is None or hasta is None or hasta < desde or (hasta - desde).days > 366:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Periodo inválido")
 
     clientes = list(
         session.scalars(
@@ -590,30 +596,33 @@ def resumen_clientes(
             )
             or 0
         )
-        compras_previas = Decimal(
-            session.scalar(
-                select(func.coalesce(func.sum(Expediente.importe_total), 0)).where(
-                    Expediente.tenant_id == tenant_id,
-                    Expediente.deleted_at.is_(None),
-                    expediente_tiene_documentos_activos(),
-                    Expediente.receptor_id == cliente.id,
-                    Expediente.moneda == moneda,
-                    Expediente.fecha_emision < desde,
+        compras_previas = Decimal("0")
+        abonos_previos = Decimal("0")
+        if incluir_arrastre:
+            compras_previas = Decimal(
+                session.scalar(
+                    select(func.coalesce(func.sum(Expediente.importe_total), 0)).where(
+                        Expediente.tenant_id == tenant_id,
+                        Expediente.deleted_at.is_(None),
+                        expediente_tiene_documentos_activos(),
+                        Expediente.receptor_id == cliente.id,
+                        Expediente.moneda == moneda,
+                        Expediente.fecha_emision < desde,
+                    )
                 )
+                or 0
             )
-            or 0
-        )
-        abonos_previos = Decimal(
-            session.scalar(
-                select(func.coalesce(func.sum(AbonoClienteERP.monto), 0)).where(
-                    AbonoClienteERP.tenant_id == tenant_id,
-                    AbonoClienteERP.cliente_id == cliente.id,
-                    AbonoClienteERP.moneda == moneda,
-                    AbonoClienteERP.fecha < desde,
+            abonos_previos = Decimal(
+                session.scalar(
+                    select(func.coalesce(func.sum(AbonoClienteERP.monto), 0)).where(
+                        AbonoClienteERP.tenant_id == tenant_id,
+                        AbonoClienteERP.cliente_id == cliente.id,
+                        AbonoClienteERP.moneda == moneda,
+                        AbonoClienteERP.fecha < desde,
+                    )
                 )
+                or 0
             )
-            or 0
-        )
         abonos_mes = Decimal(
             session.scalar(
                 select(func.coalesce(func.sum(AbonoClienteERP.monto), 0)).where(
@@ -651,7 +660,7 @@ def resumen_clientes(
         total_saldo += saldo_total
 
     return CarteraClientesResumen(
-        mes=mes,
+        mes=mes or desde.strftime("%Y-%m"),
         moneda=moneda,
         filas=filas,
         total_compras_mes=total_compras,
