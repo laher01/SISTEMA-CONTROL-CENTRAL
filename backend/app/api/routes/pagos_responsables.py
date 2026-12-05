@@ -1237,21 +1237,36 @@ def programar(
     )
     if solape is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe pago en periodo solapado")
-    pago = PagoResponsableERP(
-        tenant_id=tenant_id,
-        gerente_id=auth.miembro_id,
-        responsable_id=datos.responsable_id,
-        periodo_desde=datos.desde,
-        periodo_hasta=datos.hasta,
-        moneda=datos.moneda,
-        produccion_total=Decimal(str(resumen_calculado["total_produccion"])),
-        comision_total=Decimal(str(resumen_calculado["total_comisiones"])),
-        detalle={"filas": filas},
-        estado="PROGRAMADO",
-        observacion=datos.observacion,
-        creado_por_cuenta_id=auth.cuenta_id,
+    pago = session.scalar(
+        select(PagoResponsableERP)
+        .where(
+            PagoResponsableERP.tenant_id == tenant_id,
+            PagoResponsableERP.gerente_id == auth.miembro_id,
+            PagoResponsableERP.responsable_id == datos.responsable_id,
+            PagoResponsableERP.periodo_desde == datos.desde,
+            PagoResponsableERP.periodo_hasta == datos.hasta,
+            PagoResponsableERP.moneda == datos.moneda,
+            PagoResponsableERP.estado == "ANULADO",
+        )
+        .with_for_update()
     )
-    session.add(pago)
+    if pago is None:
+        pago = PagoResponsableERP(
+            tenant_id=tenant_id,
+            gerente_id=auth.miembro_id,
+            responsable_id=datos.responsable_id,
+            periodo_desde=datos.desde,
+            periodo_hasta=datos.hasta,
+            moneda=datos.moneda,
+        )
+        session.add(pago)
+    pago.produccion_total = Decimal(str(resumen_calculado["total_produccion"]))
+    pago.comision_total = Decimal(str(resumen_calculado["total_comisiones"]))
+    pago.detalle = {"filas": filas}
+    pago.estado = "PROGRAMADO"
+    pago.observacion = datos.observacion
+    pago.fecha_reprogramada = None
+    pago.creado_por_cuenta_id = auth.cuenta_id
     try:
         session.flush()
     except IntegrityError as exc:
@@ -1328,7 +1343,7 @@ def listar_pagos(
             ),
             "saldo": str(
                 Decimal("0")
-                if p.estado == "PAGADO"
+                if p.estado in ("PAGADO", "ANULADO")
                 else max(Decimal("0"), p.comision_total - abonos.get(p.id, Decimal("0")))
             ),
             "fecha_reprogramada": (
@@ -1337,6 +1352,68 @@ def listar_pagos(
         }
         for p in pagos
     ]
+
+
+class AnularProgramacionIn(BaseModel):
+    motivo: str = Field(min_length=5, max_length=500)
+
+
+@router.post("/{pago_id}/anular")
+def anular_programacion(
+    pago_id: uuid.UUID,
+    datos: AnularProgramacionIn,
+    session: SessionDep,
+    tenant_id: TenantDep,
+    auth: OperativeAuthDep,
+) -> dict[str, str]:
+    if auth.rol != RolMiembro.GERENTE or auth.miembro_id is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo Gerencia anula su programación")
+    motivo = datos.motivo.strip()
+    if len(motivo) < 5:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Indique el motivo de anulación")
+    bloquear_tenant_financiero(session, tenant_id)
+    pago = session.scalar(
+        select(PagoResponsableERP)
+        .where(
+            PagoResponsableERP.id == pago_id,
+            PagoResponsableERP.tenant_id == tenant_id,
+            PagoResponsableERP.gerente_id == auth.miembro_id,
+        )
+        .with_for_update()
+    )
+    if pago is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Liquidación no encontrada")
+    movimiento = session.scalar(
+        select(MovimientoPagoResponsable.id)
+        .where(
+            MovimientoPagoResponsable.tenant_id == tenant_id,
+            MovimientoPagoResponsable.pago_id == pago.id,
+        )
+        .limit(1)
+    )
+    if (
+        pago.estado not in ("PROGRAMADO", "REPROGRAMADO")
+        or pago.fecha_pago is not None
+        or movimiento is not None
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Solo se anulan programaciones sin pagos")
+    pago.estado = "ANULADO"
+    auditoria.registrar(
+        session,
+        tenant_id,
+        "PAGO_RESPONSABLE_PROGRAMACION_ANULADA",
+        "pago_responsable",
+        pago.id,
+        {
+            "motivo": motivo,
+            "actor": auth.codigo,
+            "comision_total": str(pago.comision_total),
+            "produccion_total": str(pago.produccion_total),
+            "detalle": pago.detalle,
+        },
+    )
+    session.commit()
+    return {"id": str(pago.id), "estado": pago.estado}
 
 
 @router.post("/{pago_id}/confirmar")
@@ -1349,7 +1426,7 @@ def confirmar(
 ) -> dict[str, str]:
     if auth.rol != RolMiembro.GERENTE:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo Gerencia confirma pagos")
-    pago = session.get(PagoResponsableERP, pago_id)
+    pago = session.get(PagoResponsableERP, pago_id, with_for_update=True)
     if pago is None or pago.tenant_id != tenant_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Pago no encontrado")
     if auth.rol == RolMiembro.GERENTE and pago.gerente_id != auth.miembro_id:
@@ -1392,7 +1469,7 @@ def reprogramar_pago(
 ) -> dict[str, str]:
     if auth.rol != RolMiembro.GERENTE:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo Gerencia reprograma")
-    pago = session.get(PagoResponsableERP, pago_id)
+    pago = session.get(PagoResponsableERP, pago_id, with_for_update=True)
     if pago is None or pago.tenant_id != tenant_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Liquidación no encontrada")
     if auth.rol == RolMiembro.GERENTE and pago.gerente_id != auth.miembro_id:

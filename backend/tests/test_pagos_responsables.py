@@ -153,12 +153,21 @@ def test_comisiones_gerencia_por_cliente_y_autorizacion(
     )
     assert repetido.status_code == 409
 
+    anular = f"{url}/{pago_id}/anular"
+    motivo = {"motivo": "Recalcular la comisión del periodo"}
+    assert client.post(anular, json=motivo).json()["estado"] == "ANULADO"
+    assert client.post(anular, json=motivo).status_code == 409
+    nueva = client.post(url + "/programar", json={**params, "responsable_id": responsable_id})
+    assert nueva.status_code == 201, nueva.text
+    assert nueva.json()["id"] == pago_id
+
     confirmar = client.post(
         f"{url}/{pago_id}/confirmar",
         json={"fecha_pago": "2026-10-09", "referencia_pago": "BANCO-01234"},
     )
     assert confirmar.status_code == 200, confirmar.text
     assert confirmar.json()["estado"] == "PAGADO"
+    assert client.post(anular, json=motivo).status_code == 409
 
     auth_prueba.como_admin()
     prohibido = client.post(
