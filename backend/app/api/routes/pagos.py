@@ -1210,8 +1210,29 @@ def actualizar_pedido_gerencia(
 ) -> PedidoGerenciaOut:
     _validar_acceso(auth.rol)
     pedido = _pedido_valido(session, tenant_id, pedido_id, auth)
+    session.refresh(pedido, with_for_update=True)
     if pedido.estado == "CANCELADO":
         raise HTTPException(status.HTTP_409_CONFLICT, "Pedido cancelado; no puede reabrirse")
+    if datos.estado == "CANCELADO":
+        raise HTTPException(409, "Usa la acción Anular para registrar el motivo y validar el pedido.")
+    tiene_produccion = bool(_resumen_pedido(session, tenant_id, pedido).monto_ejecutado)
+    if tiene_produccion and datos.model_fields_set - {
+        "monto_solicitado", "monto_anterior_aumento", "motivo_aumento",
+    }:
+        raise HTTPException(409, "Un pedido con producción solo admite aumentos de monto.")
+    aumento = Decimal("0")
+    motivo = (datos.motivo_aumento or "").strip()
+    if datos.monto_solicitado is not None:
+        if (
+            datos.monto_anterior_aumento is not None
+            and datos.monto_anterior_aumento != pedido.monto_solicitado
+        ):
+            raise HTTPException(409, "El monto cambió. Actualiza el detalle y vuelve a intentar.")
+        aumento = datos.monto_solicitado - pedido.monto_solicitado
+        if aumento < 0:
+            raise HTTPException(409, "El monto del pedido solo se puede aumentar.")
+        if aumento > 0 and not motivo:
+            raise HTTPException(422, "Indica el motivo del aumento.")
     if "responsable_id" in datos.model_fields_set:
         nuevo = session.get(Miembro, datos.responsable_id) if datos.responsable_id else None
         if datos.responsable_id is not None and (
@@ -1271,7 +1292,7 @@ def actualizar_pedido_gerencia(
     if "observacion" in datos.model_fields_set:
         pedido.observacion = datos.observacion.strip() if datos.observacion else None
 
-    if pedido.responsable_id is None and (
+    if not tiene_produccion and pedido.responsable_id is None and (
         datos.modo_distribucion in {"SEMIASISTIDA", "AUTOMATICA"}
         or (
             datos.monto_solicitado is not None
@@ -1288,10 +1309,15 @@ def actualizar_pedido_gerencia(
         pedido.id,
         {
             "anterior": anterior,
-            "nuevo": datos.model_dump(exclude_unset=True),
+            "nuevo": datos.model_dump(mode="json", exclude_unset=True),
             "actor": auth.codigo,
         },
     )
+    if aumento > 0:
+        auditoria.registrar(
+            session, tenant_id, "PEDIDO_GERENCIA_MONTO_AUMENTADO", "pedido_gerencia",
+            pedido.id, {"aumento": str(aumento), "motivo": motivo, "actor": auth.codigo},
+        )
     session.commit()
     return _resumen_pedido(session, tenant_id, pedido)
 

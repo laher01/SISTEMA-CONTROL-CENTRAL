@@ -637,6 +637,8 @@ class PedidoGerenciaIn(BaseModel):
 class PedidoGerenciaActualizarIn(BaseModel):
     responsable_id: uuid.UUID | None = None
     monto_solicitado: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
+    monto_anterior_aumento: Decimal | None = Field(default=None, gt=0)
+    motivo_aumento: str | None = Field(default=None, max_length=500)
     modalidad: Literal["SIN_RESTRICCION", "POR_PEDIDO"] | None = None
     modo_distribucion: Literal["MANUAL", "SEMIASISTIDA", "AUTOMATICA"] | None = None
     estado: Literal["ACTIVO", "CERRADO", "CANCELADO"] | None = None
