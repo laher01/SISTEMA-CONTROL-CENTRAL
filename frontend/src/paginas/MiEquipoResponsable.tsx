@@ -1,4 +1,4 @@
-import { TablaProduccion, TarjetasProduccion, usePeriodoPedidos, useProduccionPedidos } from "./ProduccionPedidos";
+import { TablaProduccion, TarjetasResumenPedidos, usePeriodoPedidos, useProduccionPedidos } from "./ProduccionPedidos";
 import { useState } from "react";
 
 import { eliminar, enviarJson, useDatos } from "../api";
@@ -388,9 +388,13 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
       {pestana === "PEDIDOS" && <>
         <h3>Presupuestos brutos recibidos de Gerencia</h3>
         {periodo.error && <p role="alert">{periodo.error}</p>}
-        {mesVisible && <TarjetasProduccion produccion={produccion} moneda={moneda}
-          pedido={sumar(pedidosVigentes.map((p) => p.monto_solicitado))}
-          saldo={sumar(pedidosVigentes.map((p) => p.saldo_tipo_b))} />}
+        {mesVisible && (produccion.error || errorEquipo
+          ? <p role="alert">{produccion.error || errorEquipo}</p>
+          : produccion.cargando || cargandoEquipo || !produccion.datos || !equipo
+            ? <p>Cargando resumen mensual…</p>
+            : <TarjetasResumenPedidos filas={produccion.datos} moneda={moneda}
+              pedido={Math.round(sumar(pedidosVigentes.map((p) => p.monto_solicitado)) * 100)}
+              saldo={Math.round(sumar(pedidosVigentes.map((p) => p.saldo_tipo_b)) * 100)} />)}
         {mensaje && <p role="status">{mensaje}</p>}
         <nav className="filtros" aria-label="Vistas de pedidos">
           <button type="button" aria-pressed={vistaPedido === "RECEPTORAS"}

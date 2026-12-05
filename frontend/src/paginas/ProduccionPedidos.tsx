@@ -34,35 +34,7 @@ function acumular(filas: Movimiento[]) {
   return total;
 }
 
-export function TarjetasProduccion({ produccion, moneda, pedido, saldo }: {
-  produccion: ReturnType<typeof useProduccionPedidos>;
-  moneda: Moneda;
-  pedido: number;
-  saldo: number;
-}) {
-  if (produccion.error) return <p role="alert">{produccion.error}</p>;
-  if (produccion.cargando || !produccion.datos) return <p>Cargando producción del mes…</p>;
-  const { a, b, sinTipo } = acumular(produccion.datos);
-  const tarjetas: [string, number][] = [
-    ["Tipo A real", a / 100],
-    ["Tipo B real", b / 100],
-  ];
-  if (sinTipo !== 0) tarjetas.push(["Sin clasificación", sinTipo / 100]);
-  tarjetas.push(
-    ["Total real del mes", (a + b + sinTipo) / 100],
-    ["Pedido Tipo B", pedido],
-    ["Saldo del pedido Tipo B", saldo],
-  );
-  return <div className="tarjetas" aria-label="Resumen mensual"
-    style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 13rem), 1fr))" }}>
-    {tarjetas.map(([titulo, monto]) => <div key={titulo} className="tarjeta">
-      <span>{titulo}</span>
-      <strong className="cifra">{formatearMonto(moneda, monto)}</strong>
-    </div>)}
-  </div>;
-}
-
-export function TarjetasPedidosGerencia({ filas, moneda, pedido, saldo }: {
+export function TarjetasResumenPedidos({ filas, moneda, pedido, saldo }: {
   filas: Movimiento[];
   moneda: Moneda;
   pedido: number;
@@ -74,8 +46,8 @@ export function TarjetasPedidosGerencia({ filas, moneda, pedido, saldo }: {
   const monto = (centimos: number) => formatearMonto(moneda, centimos / 100);
 
   return <section aria-label="Resumen mensual de pedidos">
-    <div className="tarjetas tarjetas-pedidos-gerencia">
-      <div className="tarjeta">
+    <div className="tarjetas-pedidos-gerencia">
+      <div className="tarjeta tarjeta-pedido-avance">
         <h3>Tipo B · avance del pedido</h3>
         <dl>
           <div><dt>Monto pedido</dt><dd>{monto(pedido)}</dd></div>
@@ -84,10 +56,10 @@ export function TarjetasPedidosGerencia({ filas, moneda, pedido, saldo }: {
           <div className="tarjetas-pedidos-desglose">
             <dt>Fuera de pedido</dt><dd>{fuera > 0 ? "+ " : ""}{monto(fuera)}</dd>
           </div>
-          <div><dt>Total Tipo B del mes</dt><dd>{monto(b)}</dd></div>
+          <div className="tarjetas-pedidos-subtotal"><dt>Total Tipo B del mes</dt><dd>{monto(b)}</dd></div>
         </dl>
       </div>
-      <div className="tarjeta">
+      <div className="tarjeta tarjeta-pedido-produccion">
         <h3>Tipo A · producción del mes</h3>
         <strong className="cifra">{monto(a)}</strong>
       </div>
