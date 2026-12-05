@@ -634,3 +634,28 @@ def test_resumen_responsable_por_gerente_y_solicitud_de_cobro(
     recibidas = client.get("/api/v1/pagos-responsables/solicitudes-cobro")
     assert recibidas.status_code == 200, recibidas.text
     assert recibidas.json()[0]["id"] == solicitud.json()["id"]
+
+
+def test_admin_configura_tasas_y_consulta_empresas_registradas(
+    client: TestClient, session: Session, auth_prueba: AuthPrueba
+) -> None:
+    responsable_id, cliente_id = _preparar(session, auth_prueba)
+    empresas = "/api/v1/empresas/registradas"
+    assert client.get(empresas).status_code == 403
+    auth_prueba.como_admin()
+    assert cliente_id in {fila["id"] for fila in client.get(empresas).json()}
+    tasa = client.patch(
+        f"/api/v1/miembros/{responsable_id}",
+        json={"porcentaje_con_agente": "2.0", "porcentaje_sin_agente": "4.0"},
+    )
+    assert tasa.status_code == 200, tasa.text
+    params = {"desde": "2026-09-01", "hasta": "2026-09-30", "moneda": "PEN"}
+    resumen = client.get("/api/v1/pagos-responsables/resumen", params=params)
+    assert resumen.status_code == 200, resumen.text
+    assert resumen.json()["total_comisiones"] == "40.00"
+    cliente = session.query(Empresa).filter_by(ruc="20538821374").one()
+    cliente.agente_retencion = True
+    session.commit()
+    resumen = client.get("/api/v1/pagos-responsables/resumen", params=params)
+    assert resumen.status_code == 200, resumen.text
+    assert resumen.json()["total_comisiones"] == "20.00"

@@ -70,6 +70,8 @@ def crear(
             )
         )
         if datos.rol == RolMiembro.USUARIO
+        else datos.porcentaje_con_agente
+        if datos.rol == RolMiembro.RESPONSABLE
         else None,
         porcentaje_sin_agente=(
             datos.porcentaje_sin_agente
@@ -81,6 +83,8 @@ def crear(
             )
         )
         if datos.rol == RolMiembro.USUARIO
+        else datos.porcentaje_sin_agente
+        if datos.rol == RolMiembro.RESPONSABLE
         else None,
         creado_por_cuenta_id=auth.cuenta_id,
         responsable_id=(
@@ -472,7 +476,7 @@ def actualizar(
             miembro.porcentaje_produccion = Decimal("1.5000")
         elif miembro.rol != RolMiembro.USUARIO:
             miembro.porcentaje_produccion = None
-        if miembro.rol == RolMiembro.USUARIO:
+        if miembro.rol in (RolMiembro.USUARIO, RolMiembro.RESPONSABLE):
             if "porcentaje_con_agente" in datos.model_fields_set:
                 miembro.porcentaje_con_agente = datos.porcentaje_con_agente
             if "porcentaje_sin_agente" in datos.model_fields_set:

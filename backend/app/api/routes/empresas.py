@@ -50,6 +50,23 @@ from app.services.expedientes import expediente_tiene_documentos_activos, recalc
 router = APIRouter(prefix="/empresas", tags=["empresas"])
 
 
+@router.get("/registradas", response_model=list[EmpresaOut])
+def listar_registradas(
+    session: SessionDep, tenant_id: TenantDep, auth: OperativeAuthDep
+) -> list[Empresa]:
+    if auth.rol != RolMiembro.ADMINISTRADOR:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Solo Administración puede consultar el registro"
+        )
+    return list(
+        session.scalars(
+            select(Empresa)
+            .where(Empresa.tenant_id == tenant_id, Empresa.deleted_at.is_(None))
+            .order_by(Empresa.razon_social, Empresa.id)
+        )
+    )
+
+
 @router.get("", response_model=list[EmpresaListadoOut])
 def listar(
     session: SessionDep,
