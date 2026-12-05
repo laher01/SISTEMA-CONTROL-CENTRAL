@@ -114,7 +114,7 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
       desde, hasta, moneda, responsable_id: responsableSeleccionado,
     })
     : null);
-  const pagos = useDatos<Pago[]>("/api/v1/pagos-responsables");
+  const pagos = useDatos<Pago[]>(conParametros("/api/v1/pagos-responsables", { moneda_historial: moneda }));
   const solicitudesCobro = useDatos<Array<{
     id: string; responsable_id: string; gerente_id: string; desde: string; hasta: string;
     moneda: string; produccion: string; comision: string; estado: string; observacion: string;
@@ -124,10 +124,15 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
     s.desde >= desde && s.hasta <= hasta &&
     (!responsableSeleccionado || s.responsable_id === responsableSeleccionado)
   );
-  const pagosFiltrados = (pagos.datos ?? []).filter(p =>
-    (!responsableSeleccionado || p.responsable_id === responsableSeleccionado) &&
-    p.moneda === moneda && p.periodo_desde >= desde && p.periodo_hasta <= hasta
+  const historialPagos = (pagos.datos ?? []).filter(p =>
+    (!responsableSeleccionado || p.responsable_id === responsableSeleccionado) && p.moneda === moneda,
   );
+  const pagosFiltrados = historialPagos.filter(p => p.periodo_desde >= desde && p.periodo_hasta <= hasta);
+  const pagosPendientes = historialPagos
+    .filter(p => p.estado !== "ANULADO" && p.estado !== "PAGADO" && Number(p.saldo) > 0)
+    .sort((a, b) => a.periodo_desde.localeCompare(b.periodo_desde));
+  const ultimoPago = historialPagos.filter(p => p.estado === "PAGADO")
+    .sort((a, b) => b.periodo_hasta.localeCompare(a.periodo_hasta))[0];
   const filas = (datos?.filas ?? []).filter(f => !responsableSeleccionado || f.responsable_id === responsableSeleccionado);
   const clientesDetalle = vistaResumida && (esGerente || gerenteSeleccionado)
     ? (equipo.datos?.clientes ?? []).filter(fila => !gerenteSeleccionado || fila.gerente_id === gerenteSeleccionado)
@@ -151,6 +156,12 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
   );
   const puedeProgramar = sesion.rol === "GERENTE";
   const puedePagar = sesion.rol === "GERENTE";
+  const sinLiquidacion = datos && !error && !cargando && filas.some(fila =>
+    Number(fila.comision) > 0 && !historialPagos.some(p =>
+      p.estado !== "ANULADO" && p.responsable_id === fila.responsable_id &&
+      p.periodo_desde <= hasta && p.periodo_hasta >= desde,
+    ),
+  );
 
   const incorporarHistoricos = async () => {
     if (!responsableSeleccionado || !window.confirm(
@@ -311,6 +322,31 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
     {periodo.error && <p role="alert">{periodo.error} <button type="button" onClick={periodo.recargar}>Reintentar</button></p>}
     {!periodo.cargando && !rangoValido && <p role="alert">Elige un rango de fechas válido.</p>}
     {rangoValido && <>
+    <section className="panel-configuracion" aria-label="Seguimiento de liquidaciones">
+      <h5>Periodos pendientes de pago</h5>
+      {pagos.cargando ? <p>Cargando liquidaciones…</p> : pagos.error
+        ? <p role="alert">{pagos.error} <button type="button" onClick={pagos.recargar}>Reintentar</button></p>
+        : pagos.datos && <>
+          {pagosPendientes.length > 0 ? <ul>
+            {pagosPendientes.map(p => <li key={p.id}>
+              {responsables.find(([id]) => id === p.responsable_id)?.[1] ?? p.responsable_id}
+              {" · "}{p.periodo_desde} al {p.periodo_hasta}
+              {" · Saldo "}<strong>{formatearMonto(moneda, p.saldo)}</strong>{" "}
+              <button type="button" onClick={() => {
+                setRango({ desde: p.periodo_desde, hasta: p.periodo_hasta });
+                setPagoSeleccionado("");
+                setAccionPago("");
+              }}>Ver liquidación</button>
+            </li>)}
+          </ul> : <p>{sinLiquidacion ? "Sin liquidaciones con saldo pendiente." : ultimoPago ? "Estamos al día en las liquidaciones registradas." : "Aún no hay liquidaciones registradas."}</p>}
+          {pagosPendientes.length === 0 && ultimoPago && <p>
+            Último periodo pagado · {ultimoPago.periodo_desde} al {ultimoPago.periodo_hasta}
+          </p>}
+          {sinLiquidacion && <p role="status">
+            Periodo por liquidar · {desde} al {hasta}.
+          </p>}
+        </>}
+    </section>
     {cargando && <p>Cargando producción…</p>}
     {error && <p role="alert">{error} <button type="button" onClick={recargar}>Reintentar</button></p>}
     {datos && !error && !cargando && <div className="pagos-tarjetas-periodo">
