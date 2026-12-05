@@ -1279,6 +1279,7 @@ def listar_pagos(
     session: SessionDep,
     tenant_id: TenantDep,
     auth: OperativeAuthDep,
+    moneda_historial: Literal["PEN", "USD"] | None = None,
 ) -> list[dict[str, object]]:
     _ambito(auth)
     consulta = select(PagoResponsableERP).where(PagoResponsableERP.tenant_id == tenant_id)
@@ -1286,9 +1287,14 @@ def listar_pagos(
         consulta = consulta.where(PagoResponsableERP.responsable_id == auth.miembro_id)
     if auth.rol == RolMiembro.GERENTE:
         consulta = consulta.where(PagoResponsableERP.gerente_id == auth.miembro_id)
-    pagos = list(
-        session.scalars(consulta.order_by(PagoResponsableERP.created_at.desc()).limit(150))
-    )
+    consulta = consulta.order_by(PagoResponsableERP.created_at.desc())
+    if moneda_historial is None:
+        consulta = consulta.limit(150)
+    else:
+        if auth.rol not in (RolMiembro.ADMINISTRADOR, RolMiembro.GERENTE):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Sin acceso al historial de pagos")
+        consulta = consulta.where(PagoResponsableERP.moneda == moneda_historial)
+    pagos = list(session.scalars(consulta))
     ids = [p.id for p in pagos]
     abonos = {
         pid: Decimal(str(total or 0))
