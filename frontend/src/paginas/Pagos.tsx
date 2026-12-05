@@ -1,4 +1,4 @@
-import { TablaProduccion, TarjetasPedidosGerencia, usePeriodoPedidos, useProduccionPedidos } from "./ProduccionPedidos";
+import { TablaProduccion, TarjetasResumenPedidos, usePeriodoPedidos, useProduccionPedidos } from "./ProduccionPedidos";
 import ConsolidadoGerencia from "./ConsolidadoGerencia";
 import { useMemo, useState, type FormEvent } from "react";
 
@@ -138,7 +138,7 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
           ? <p role="alert">{produccion.error || pedidos.error}</p>
           : produccion.cargando || pedidos.cargando || !produccion.datos || !pedidos.datos
             ? <p>Cargando resumen mensual…</p>
-            : <TarjetasPedidosGerencia filas={produccion.datos} moneda={moneda}
+            : <TarjetasResumenPedidos filas={produccion.datos} moneda={moneda}
               pedido={montoPedido} saldo={saldoPedido} />)}
         <nav className="filtros" aria-label="Vistas de pedidos">
           <button type="button" aria-pressed={!porUsuario} onClick={() => setPorUsuario(false)}>Por empresa receptora</button>

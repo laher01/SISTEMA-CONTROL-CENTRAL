@@ -124,8 +124,25 @@ th {
 }
 
 .tarjetas-pedidos-gerencia {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
-  margin-bottom: 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1rem;
+  margin-block: 1rem 0.75rem;
+}
+
+.tarjetas-pedidos-gerencia .tarjeta {
+  border-left-width: 1px;
+  border-top: 4px solid var(--primario);
+  border-radius: 12px;
+  padding: 1.15rem 1.25rem;
+}
+
+.tarjetas-pedidos-gerencia .tarjeta-pedido-produccion {
+  justify-content: center;
+}
+
+.tarjetas-pedidos-gerencia h3 {
+  font-size: 1rem;
 }
 
 .tarjetas-pedidos-gerencia h3,
@@ -139,16 +156,29 @@ th {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.25rem 1rem;
-  padding: 0.3rem 0;
+  padding: 0.42rem 0;
+}
+
+.tarjeta-pedido-avance dl {
+  margin-top: 0.45rem;
 }
 
 .tarjetas-pedidos-gerencia dd {
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .tarjetas-pedidos-desglose {
   border-top: 1px solid var(--borde);
   margin-top: 0.25rem;
+}
+
+.tarjetas-pedidos-gerencia dl > .tarjetas-pedidos-subtotal {
+  margin-top: 0.25rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--primario) 12%, transparent);
+  font-weight: 700;
 }
 
 .tarjetas-pedidos-total {
@@ -157,6 +187,24 @@ th {
   justify-content: space-between;
   flex-wrap: wrap;
   margin-bottom: 1rem;
+  border-radius: 12px;
+  border-color: var(--primario);
+  background: color-mix(in srgb, var(--primario) 13%, transparent);
+  gap: 0.35rem 1rem;
+  font-weight: 650;
+}
+
+.tarjetas-pedidos-gerencia .cifra,
+.tarjetas-pedidos-total .cifra {
+  font-size: clamp(1.35rem, 2.2vw, 2rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .tarjetas-pedidos-gerencia {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .borde-verde {
