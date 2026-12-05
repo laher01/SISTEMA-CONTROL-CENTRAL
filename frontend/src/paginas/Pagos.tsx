@@ -29,7 +29,7 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
   const [pestana, setPestana] = useState<PestanaPagos>("PEDIDOS");
   const [mesLiquidacion, setMesLiquidacion] = useState(mesActual());
   const [mesElegido, setMes] = useState<string | null>(null);
-  const periodo = usePeriodoPedidos(pestana === "PEDIDOS");
+  const periodo = usePeriodoPedidos(pestana === "PEDIDOS" || pestana === "COBROS");
   const mes = mesElegido ?? periodo.datos?.mes ?? mesActual();
   const [moneda, setMoneda] = useState<"PEN" | "USD">("PEN");
   const [usuarioId, setUsuarioId] = useState("");
@@ -114,8 +114,8 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
         </button>}
       </div>
 
-      {pestana === "PEDIDOS" && (
-        <div className="filtros">
+      {(pestana === "PEDIDOS" || (pestana === "COBROS" && sesion.rol === "ADMINISTRADOR")) && (
+        <div className="filtros pagos-filtros-periodo">
           <label>
             Mes
             <input type="month" value={mes} onChange={(e) => setMes(e.target.value)} />
@@ -623,22 +623,22 @@ function CobrosClientes({
 
   return (
     <>
-      <div className="tarjetas registros-resumen">
-        <div className="tarjeta borde-verde">
-          <span className="cifra">{formatearMonto(moneda, resumen?.total_compras_mes ?? "0")}</span>
+      <div className="pagos-tarjetas-periodo">
+        <div className="tarjeta">
           <span>Compras del mes</span>
+          <strong>{formatearMonto(moneda, resumen?.total_compras_mes ?? "0")}</strong>
         </div>
-        <div className="tarjeta borde-verde">
-          <span className="cifra">{formatearMonto(moneda, resumen?.total_saldo_anterior ?? "0")}</span>
+        <div className="tarjeta">
           <span>Saldo anterior</span>
+          <strong>{formatearMonto(moneda, resumen?.total_saldo_anterior ?? "0")}</strong>
         </div>
-        <div className="tarjeta borde-verde">
-          <span className="cifra">{formatearMonto(moneda, resumen?.total_abonos_mes ?? "0")}</span>
+        <div className="tarjeta">
           <span>Abonos del mes</span>
+          <strong>{formatearMonto(moneda, resumen?.total_abonos_mes ?? "0")}</strong>
         </div>
-        <div className="tarjeta borde-verde">
-          <span className="cifra">{formatearMonto(moneda, resumen?.total_saldo ?? "0")}</span>
+        <div className="tarjeta pagos-tarjeta-destacada">
           <span>Saldo por cobrar</span>
+          <strong>{formatearMonto(moneda, resumen?.total_saldo ?? "0")}</strong>
         </div>
       </div>
 

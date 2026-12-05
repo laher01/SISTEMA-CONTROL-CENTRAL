@@ -118,6 +118,36 @@ th {
   text-decoration: none;
 }
 
+.pagos-filtros-periodo {
+  margin-block: 0.75rem;
+  align-items: end;
+  row-gap: 0.65rem;
+}
+
+.pagos-tarjetas-periodo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.8rem;
+  margin-block: 0.75rem 1.25rem;
+}
+
+.pagos-tarjetas-periodo .tarjeta {
+  border-left-width: 1px;
+  border-top: 3px solid var(--primario);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+}
+
+.pagos-tarjetas-periodo .pagos-tarjeta-destacada {
+  background: color-mix(in srgb, var(--primario) 13%, transparent);
+}
+
+.pagos-tarjetas-periodo strong {
+  font-size: clamp(1.25rem, 2vw, 1.8rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .cifra {
   font-size: 1.8rem;
   font-weight: 700;
