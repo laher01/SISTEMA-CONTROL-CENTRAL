@@ -258,6 +258,22 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
     }
   };
 
+  const anularProgramacion = async (pagoId: string) => {
+    const motivo = window.prompt("Motivo para anular esta programación (mínimo 5 caracteres).")?.trim();
+    if (!motivo || motivo.length < 5) return;
+    setProcesando(true);
+    try {
+      await enviarJson(`/api/v1/pagos-responsables/${pagoId}/anular`, "POST", { motivo });
+      setPagoSeleccionado("");
+      pagos.recargar();
+      setMensaje("Programación anulada. Puedes volver a calcular y programar el periodo.");
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : String(error));
+    } finally {
+      setProcesando(false);
+    }
+  };
+
   const reprogramar = async (pagoId: string) => {
     if (!nuevaFecha || motivoReprogramacion.trim().length < 5) {
       setMensaje("Indique nueva fecha y motivo de al menos cinco caracteres.");
@@ -554,6 +570,12 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
               <option value="POSTERGAR">Postergar</option>
             </select>{" "}
           </>}
+          {puedePagar && ["PROGRAMADO", "REPROGRAMADO"].includes(p.estado) &&
+            Number(p.abonado ?? "0") === 0 && (
+              <button type="button" disabled={procesando} onClick={() => void anularProgramacion(p.id)}>
+                Anular programación
+              </button>
+            )}{" "}
           <button onClick={() => void verMovimientos(p.id)}>Movimientos</button>
           {(movimientos[p.id] ?? []).map(m => <div key={m.id}><a href={`/api/v1/pagos-responsables/${p.id}/movimientos/${m.id}/comprobante`} target="_blank" rel="noreferrer">{m.fecha} · {formatearMonto(p.moneda as "PEN" | "USD", m.monto)} · {m.referencia}</a></div>)}
         </td>
