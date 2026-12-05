@@ -91,7 +91,7 @@ def test_consolidado_clientes_y_responsables(
     [
         ("ADMINISTRADOR", 200),
         ("GERENTE", 200),
-        ("SECRETARIA", 403),
+        ("SECRETARIA", 200),
         ("RESPONSABLE", 403),
         ("USUARIO", 403),
         ("GESTOR", 403),
@@ -107,3 +107,8 @@ def test_consolidado_solo_roles_autorizados(
         params={"desde": "2026-10-01", "hasta": "2026-10-31"},
     )
     assert respuesta.status_code == esperado, respuesta.text
+
+
+def test_secretaria_no_accede_a_operaciones_de_pagos(client: TestClient, auth_prueba: AuthPrueba) -> None:
+    auth_prueba.contexto = replace(auth_prueba.contexto, rol="SECRETARIA")
+    assert client.get("/api/v1/pagos/clientes").status_code == 403
