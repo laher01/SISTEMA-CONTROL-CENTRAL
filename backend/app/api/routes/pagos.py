@@ -335,7 +335,8 @@ def consolidado_compras(
     agrupar: str = "CLIENTE",
 ) -> dict[str, object]:
     """Compras brutas del periodo, por receptor o Responsable; no son cobros bancarios."""
-    _validar_acceso(auth.rol)
+    if auth.rol != RolMiembro.SECRETARIA:
+        _validar_acceso(auth.rol)
     if hasta < desde or (hasta - desde).days > 366:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Rango inválido")
     if moneda not in ("PEN", "USD") or agrupar not in ("CLIENTE", "RESPONSABLE"):
@@ -428,10 +429,13 @@ def consolidado_compras(
         }
         for id_, codigo, nombre, cantidad, monto, tipo_a, tipo_b in session.execute(consulta)
     ]
-    if agrupar == "RESPONSABLE" and auth.rol == RolMiembro.GERENTE and auth.codigo == "GRTEGLOBAL":
+    incluye_sin_responsable = auth.rol in (RolMiembro.ADMINISTRADOR, RolMiembro.SECRETARIA) or (
+        auth.rol == RolMiembro.GERENTE and auth.codigo == "GRTEGLOBAL"
+    )
+    if agrupar == "RESPONSABLE" and incluye_sin_responsable:
         # Facturas sin Usuario o Responsable también forman parte del consolidado,
         # pero no pueden asignarse a un Responsable ni generar comisiones.
-        sin_responsable = session.execute(
+        consulta_sin_responsable = (
             select(
                 func.count(Expediente.id),
                 func.coalesce(func.sum(Expediente.importe_total), 0),
@@ -445,10 +449,14 @@ def consolidado_compras(
                 expediente_tiene_documentos_activos(),
                 Expediente.fecha_emision.between(desde, hasta),
                 Expediente.moneda == moneda,
-                alcance_expedientes_gerente(auth),
                 Miembro.responsable_id.is_(None),
             )
-        ).one()
+        )
+        if auth.rol == RolMiembro.GERENTE:
+            consulta_sin_responsable = consulta_sin_responsable.where(
+                alcance_expedientes_gerente(auth)
+            )
+        sin_responsable = session.execute(consulta_sin_responsable).one()
         if sin_responsable[0]:
             cantidad, monto, tipo_a, tipo_b = sin_responsable
             filas.append(

@@ -30,6 +30,7 @@ import PaginaLegal from "./paginas/PaginasPublicas";
 import Organizacion from "./paginas/Organizacion";
 import ObservacionesSunat from "./paginas/ObservacionesSunat";
 import MiEquipoResponsable from "./paginas/MiEquipoResponsable";
+import ConsolidadoGerencia from "./paginas/ConsolidadoGerencia";
 import Pagos from "./paginas/Pagos";
 import PagoDocumental from "./paginas/PagoDocumental";
 import PagoGestores from "./paginas/PagoGestores";
@@ -136,6 +137,12 @@ const MENU: { a: string; texto: string; icono: string; roles: RolSesion[] }[] = 
     texto: "Pagos",
     icono: "▣",
     roles: ["SUPERADMIN", "ADMINISTRADOR", "GERENTE"],
+  },
+  {
+    a: "/consolidado",
+    texto: "Consolidado",
+    icono: "▣",
+    roles: ["SECRETARIA"],
   },
   {
     a: "/configuracion",
@@ -336,7 +343,8 @@ export default function App() {
           <Route path="/responsables-operativos" element={<ResponsablesOperativos />} />
           <Route path="/mi-cartera" element={<CarteraGerencia />} />
           <Route path="/produccion" element={sesion.rol === "GERENTE" ? <Navigate to="/mi-cartera" replace /> : <Produccion />} />
-          <Route path="/pagos" element={<Pagos sesion={sesion} />} />
+          <Route path="/pagos" element={["ADMINISTRADOR", "GERENTE"].includes(sesion.rol) ? <Pagos sesion={sesion} /> : <Navigate to="/" replace />} />
+          <Route path="/consolidado" element={sesion.rol === "SECRETARIA" ? <ConsolidadoGerencia /> : <Navigate to="/" replace />} />
           <Route path="/comisiones-responsables" element={sesion.rol === "GERENTE" ? <ComisionesResponsables sesion={sesion} /> : <Navigate to="/expedientes" replace />} />
           <Route path="/configuracion" element={<Configuracion sesion={sesion} />} />
           <Route path="*" element={<p>Página no encontrada.</p>} />

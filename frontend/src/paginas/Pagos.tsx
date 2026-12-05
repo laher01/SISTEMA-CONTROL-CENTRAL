@@ -19,7 +19,7 @@ import type {
   SesionActual,
 } from "../tipos";
 
-type PestanaPagos = "PEDIDOS" | "COBROS" | "LIQUIDACIONES" | "RESPONSABLES";
+type PestanaPagos = "PEDIDOS" | "CONSOLIDADO" | "COBROS" | "LIQUIDACIONES" | "RESPONSABLES";
 
 function mesActual(): string {
   return new Date().toISOString().slice(0, 7);
@@ -95,11 +95,17 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
           Pedidos de Gerencia
         </button>
         <button
-          className={pestana === "COBROS" ? "activo" : undefined}
-          onClick={() => setPestana("COBROS")}
+          className={pestana === "CONSOLIDADO" ? "activo" : undefined}
+          onClick={() => setPestana("CONSOLIDADO")}
         >
           Consolidado
         </button>
+        {sesion.rol === "ADMINISTRADOR" && <button
+          className={pestana === "COBROS" ? "activo" : undefined}
+          onClick={() => setPestana("COBROS")}
+        >
+          Cartera de clientes
+        </button>}
         <button
           className={pestana === "RESPONSABLES" ? "activo" : undefined}
           onClick={() => setPestana("RESPONSABLES")}
@@ -192,7 +198,7 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
         />
       )}
 
-      {pestana === "COBROS" && <ConsolidadoGerencia />}
+      {pestana === "CONSOLIDADO" && <ConsolidadoGerencia />}
 
       {pestana === "RESPONSABLES" && <ComisionesResponsables sesion={sesion} />}
 
