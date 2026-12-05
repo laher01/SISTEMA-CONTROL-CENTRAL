@@ -62,6 +62,44 @@ export function TarjetasProduccion({ produccion, moneda, pedido, saldo }: {
   </div>;
 }
 
+export function TarjetasPedidosGerencia({ filas, moneda, pedido, saldo }: {
+  filas: Movimiento[];
+  moneda: Moneda;
+  pedido: number;
+  saldo: number;
+}) {
+  const { a, b, sinTipo } = acumular(filas);
+  const dentro = pedido - saldo;
+  const fuera = b - dentro;
+  const monto = (centimos: number) => formatearMonto(moneda, centimos / 100);
+
+  return <section aria-label="Resumen mensual de pedidos">
+    <div className="tarjetas tarjetas-pedidos-gerencia">
+      <div className="tarjeta">
+        <h3>Tipo B · avance del pedido</h3>
+        <dl>
+          <div><dt>Monto pedido</dt><dd>{monto(pedido)}</dd></div>
+          <div><dt>Ingresado dentro de los pedidos</dt><dd>{monto(dentro)}</dd></div>
+          <div><dt>{saldo < 0 ? "Exceso del pedido" : "Saldo por cubrir"}</dt><dd>{monto(Math.abs(saldo))}</dd></div>
+          <div className="tarjetas-pedidos-desglose">
+            <dt>Fuera de pedido</dt><dd>{fuera > 0 ? "+ " : ""}{monto(fuera)}</dd>
+          </div>
+          <div><dt>Total Tipo B del mes</dt><dd>{monto(b)}</dd></div>
+        </dl>
+      </div>
+      <div className="tarjeta">
+        <h3>Tipo A · producción del mes</h3>
+        <strong className="cifra">{monto(a)}</strong>
+      </div>
+    </div>
+    <div className="tarjeta tarjetas-pedidos-total">
+      {sinTipo !== 0 && <span>Sin clasificación · {monto(sinTipo)}</span>}
+      <span>{sinTipo === 0 ? "Total del mes · Tipo A + Tipo B" : "Total del mes · incluye sin clasificación"}</span>
+      <strong className="cifra">{monto(a + b + sinTipo)}</strong>
+    </div>
+  </section>;
+}
+
 export function TablaProduccion({ filas, moneda, porUsuario, titulo }: {
   filas: Movimiento[];
   moneda: Moneda;

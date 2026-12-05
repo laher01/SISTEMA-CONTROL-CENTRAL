@@ -123,6 +123,42 @@ th {
   font-weight: 700;
 }
 
+.tarjetas-pedidos-gerencia {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  margin-bottom: 1rem;
+}
+
+.tarjetas-pedidos-gerencia h3,
+.tarjetas-pedidos-gerencia dl,
+.tarjetas-pedidos-gerencia dd {
+  margin: 0;
+}
+
+.tarjetas-pedidos-gerencia dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.3rem 0;
+}
+
+.tarjetas-pedidos-gerencia dd {
+  font-weight: 700;
+}
+
+.tarjetas-pedidos-desglose {
+  border-top: 1px solid var(--borde);
+  margin-top: 0.25rem;
+}
+
+.tarjetas-pedidos-total {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
 .borde-verde {
   border-left-color: var(--verde);
 }
