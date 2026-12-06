@@ -461,6 +461,18 @@ def test_cartera_clientes_suma_saldo_anterior_abonos_y_mes(
     assert Decimal(fila["abonos_mes"]) == Decimal("0.00")
     assert Decimal(fila["saldo_total"]) == Decimal("260.00")
 
+    ruta = "/api/v1/pagos/clientes/resumen"
+    mensual = client.get(ruta, params={"mes": "2026-09", "incluir_arrastre": "false"})
+    assert mensual.status_code == 200, mensual.text
+    assert Decimal(mensual.json()["total_saldo"]) == Decimal("200.00")
+    rango = client.get(
+        ruta,
+        params={"desde": "2026-08-25", "hasta": "2026-09-10", "incluir_arrastre": "false"},
+    )
+    assert rango.status_code == 200, rango.text
+    assert Decimal(rango.json()["total_saldo"]) == Decimal("160.00")
+    assert client.get(ruta, params={"desde": "2026-09-10"}).status_code == 422
+
     retencion = client.patch(
         f"/api/v1/pagos/clientes/{cliente['id']}/agente-retencion",
         json={"agente_retencion": True},
