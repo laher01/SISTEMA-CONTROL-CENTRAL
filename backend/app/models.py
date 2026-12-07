@@ -67,6 +67,15 @@ class Tenant(ConId, ConCreacion, Base):
     subdominio: Mapped[str | None] = mapped_column(String(63), unique=True, index=True)
     origen_alta: Mapped[str] = mapped_column(String(25), default="LEGADO", server_default="LEGADO")
     plan_demo: Mapped[str | None] = mapped_column(String(24))
+    prueba_hasta: Mapped[date | None]
+    suscripcion_activada: Mapped[date | None]
+
+    def estado_suscripcion(self, hoy: date) -> str:
+        if self.suscripcion_activada is not None:
+            return "ACTIVA"
+        if self.prueba_hasta is None:
+            return "SIN_ASIGNAR"
+        return "EN_PRUEBA" if hoy <= self.prueba_hasta else "PRUEBA_VENCIDA"
     correo_contacto: Mapped[str | None] = mapped_column(String(200))
     dni_contacto: Mapped[str | None] = mapped_column(String(8))
     estado: Mapped[str] = mapped_column(String(20), default="ACTIVO", server_default="ACTIVO")

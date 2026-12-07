@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
@@ -144,3 +146,25 @@ def test_alta_administrador_desde_superadmin(
     ingreso = client.post("/api/v1/auth/login", json=credenciales)
     assert ingreso.status_code == 200
     assert ingreso.json()["cambio_clave_obligatorio"] is True
+
+    ruta_suscripcion = f"/api/v1/configuracion/administraciones/{tenant.id}/suscripcion"
+    ampliar = {"accion": "AMPLIAR_PRUEBA", "dias": 5}
+    auth_prueba.como_admin()
+    assert client.patch(ruta_suscripcion, json=ampliar).status_code == 403
+    auth_prueba.como_superadmin()
+    assert client.patch(ruta_suscripcion, json={**ampliar, "dias": 0}).status_code == 422
+    ampliada = client.patch(ruta_suscripcion, json=ampliar)
+    assert ampliada.status_code == 200, ampliada.text
+    assert ampliada.json()["estado"] == "EN_PRUEBA"
+    assert (date.fromisoformat(ampliada.json()["prueba_hasta"]) - settings.hoy()).days == 5
+    segunda = client.patch(ruta_suscripcion, json=ampliar)
+    assert (date.fromisoformat(segunda.json()["prueba_hasta"]) - settings.hoy()).days == 10
+
+    tenant.prueba_hasta = settings.hoy() - timedelta(days=1)
+    session.commit()
+    assert client.post("/api/v1/auth/login", json=credenciales).status_code == 403
+    activada = client.patch(ruta_suscripcion, json={"accion": "ACTIVAR_SUSCRIPCION"})
+    assert activada.status_code == 200
+    assert activada.json()["estado"] == "ACTIVA"
+    assert activada.json()["suscripcion_activada"] == settings.hoy().isoformat()
+    assert client.post("/api/v1/auth/login", json=credenciales).status_code == 200
