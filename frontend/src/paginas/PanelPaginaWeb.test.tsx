@@ -9,6 +9,6 @@ describe("Consola SaaS / Página web", () => {
     expect(html).toContain("NEXUS comercial");
     expect(html).toContain("Consultando");
     expect(html).toMatch(/<input[^>]*disabled/);
-    expect(html).toContain("/bienvenida");
+    expect(html).toContain("https://nexomarnegocioseirl.online/");
   });
 });
