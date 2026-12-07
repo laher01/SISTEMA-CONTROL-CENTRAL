@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import OperativeAuthDep, SessionDep, SettingsDep
@@ -278,6 +278,103 @@ def cambiar_estado_administracion(
         )
         session.commit()
     return {"estado": datos.estado}
+
+
+class AccesoAdministradorIn(BaseModel):
+    login_actual: str = Field(min_length=1, max_length=100)
+    nuevo_login: str | None = Field(default=None, max_length=100)
+
+
+@router.post("/{tenant_id}/acceso-administrador")
+def gestionar_acceso_administrador(
+    tenant_id: uuid.UUID,
+    datos: AccesoAdministradorIn,
+    session: SessionDep,
+    auth: OperativeAuthDep,
+) -> dict[str, str]:
+    if auth.rol != RolMiembro.SUPERADMIN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Exclusivo de SUPERADMIN")
+    tenant = session.scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
+    if tenant is None or tenant.estado != "ACTIVO":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Administración activa no encontrada")
+    if tenant.id == auth.tenant_id or (tenant.codigo or "").upper() == "PLATFORM":
+        raise HTTPException(status.HTTP_409_CONFLICT, "La plataforma está protegida")
+
+    cuenta = session.scalar(
+        select(CuentaAcceso)
+        .join(Miembro, Miembro.id == CuentaAcceso.miembro_id)
+        .where(
+            CuentaAcceso.tenant_id == tenant.id,
+            CuentaAcceso.login == datos.login_actual,
+            CuentaAcceso.activo.is_(True),
+            CuentaAcceso.deleted_at.is_(None),
+            Miembro.tenant_id == tenant.id,
+            Miembro.rol == RolMiembro.ADMINISTRADOR,
+            Miembro.activo.is_(True),
+            Miembro.deleted_at.is_(None),
+        )
+        .with_for_update()
+    )
+    if cuenta is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Cuenta administradora no encontrada")
+
+    anterior = cuenta.login
+    resultado = {"login": anterior}
+    try:
+        if datos.nuevo_login is None:
+            _, temporal = crear_o_restablecer_cuenta(
+                session, tenant.id, anterior, miembro_id=cuenta.miembro_id
+            )
+            resultado["clave_temporal"] = temporal
+            evento = "TENANT_ADMIN_CLAVE_RESTABLECIDA"
+        else:
+            nuevo = datos.nuevo_login.strip().upper()
+            if not re.fullmatch(r"[A-Z0-9][A-Z0-9_.-]{2,99}", nuevo):
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Usuario inválido")
+            if nuevo == anterior:
+                return resultado
+            conflicto = session.scalar(
+                select(CuentaAcceso.id)
+                .where(
+                    CuentaAcceso.tenant_id == tenant.id,
+                    CuentaAcceso.id != cuenta.id,
+                    or_(CuentaAcceso.login == nuevo, func.upper(CuentaAcceso.email) == nuevo),
+                )
+                .limit(1)
+            )
+            if conflicto is not None:
+                raise HTTPException(status.HTTP_409_CONFLICT, "Usuario ya registrado")
+            cuenta.login = nuevo
+            resultado["login"] = nuevo
+            evento = "TENANT_ADMIN_LOGIN_CAMBIADO"
+        session.execute(
+            update(SesionAcceso)
+            .where(
+                SesionAcceso.tenant_id == tenant.id,
+                SesionAcceso.cuenta_id == cuenta.id,
+                SesionAcceso.revocada_at.is_(None),
+            )
+            .values(revocada_at=datetime.now(UTC))
+        )
+        auditoria.registrar(
+            session,
+            tenant.id,
+            evento,
+            "cuenta_acceso",
+            cuenta.id,
+            {
+                "actor_cuenta_id": str(auth.cuenta_id),
+                "login_anterior": anterior,
+                "login": cuenta.login,
+            },
+        )
+        session.commit()
+    except (IntegrityError, ValueError) as exc:
+        session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Conflicto en la cuenta administradora"
+        ) from exc
+    return resultado
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

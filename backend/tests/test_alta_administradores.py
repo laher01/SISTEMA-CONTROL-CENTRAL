@@ -126,3 +126,21 @@ def test_alta_administrador_desde_superadmin(
     assert client.post("/api/v1/auth/login", json=credenciales).status_code == 401
     assert client.patch(ruta_estado, json={"estado": "ACTIVO"}).json() == {"estado": "ACTIVO"}
     assert client.post("/api/v1/auth/login", json=credenciales).status_code == 200
+
+    ruta_acceso = f"/api/v1/configuracion/administraciones/{tenant.id}/acceso-administrador"
+    cambio = {"login_actual": "ADMIN01", "nuevo_login": "AREVALO-ADMIN"}
+    auth_prueba.como_admin()
+    assert client.post(ruta_acceso, json=cambio).status_code == 403
+    auth_prueba.como_superadmin()
+    assert client.post(ruta_acceso, json=cambio).json() == {"login": "AREVALO-ADMIN"}
+    assert client.post("/api/v1/auth/login", json=credenciales).status_code == 401
+    credenciales["login"] = "AREVALO-ADMIN"
+    assert client.post("/api/v1/auth/login", json=credenciales).status_code == 200
+    reset = client.post(ruta_acceso, json={"login_actual": "AREVALO-ADMIN"})
+    assert reset.status_code == 200, reset.text
+    assert reset.json()["login"] == "AREVALO-ADMIN"
+    assert client.post("/api/v1/auth/login", json=credenciales).status_code == 401
+    credenciales["clave"] = reset.json()["clave_temporal"]
+    ingreso = client.post("/api/v1/auth/login", json=credenciales)
+    assert ingreso.status_code == 200
+    assert ingreso.json()["cambio_clave_obligatorio"] is True
