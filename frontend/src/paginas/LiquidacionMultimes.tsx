@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { rangoDelMes } from "./rangoDelMes";
+import { useEffect, useState } from "react";
 
 import { conParametros, eliminar, enviarJson, useDatos } from "../api";
 import { formatearMonto } from "../formato";
@@ -17,34 +18,28 @@ type Cotizacion = {
   adelantos_pendientes: number; moneda: string;
 };
 
-function inicial() {
-  const fecha = new Date();
-  const anio = fecha.getFullYear();
-  const mes = fecha.getMonth();
-  const yyyyMM = `${anio}-${String(mes + 1).padStart(2, "0")}`;
-  const ultimo = new Date(anio, mes + 1, 0).getDate();
-  return { mes: yyyyMM, desde: yyyyMM + "-01", hasta: yyyyMM + "-" + ultimo };
-}
-
 export default function LiquidacionMultimes({
-  usuarioId, moneda, porcentajeInicial, alCambiar,
+  usuarioId, moneda, mes, porcentajeInicial, alCambiar,
 }: {
   usuarioId: string;
   moneda: Moneda;
+  mes: string;
   porcentajeInicial: string;
   alCambiar?: () => void;
 }) {
-  const inicio = inicial();
+  const inicio = rangoDelMes(mes);
   const [desde, setDesde] = useState(inicio.desde);
   const [hasta, setHasta] = useState(inicio.hasta);
-  const [saldoMes, setSaldoMes] = useState(inicio.mes);
+  const [saldoMes, setSaldoMes] = useState(mes);
   const [saldoMonto, setSaldoMonto] = useState("");
   const [saldoDetalle, setSaldoDetalle] = useState("");
   const [porcentaje, setPorcentaje] = useState(porcentajeInicial);
   const [saldosIds, setSaldosIds] = useState<string[]>([]);
   const [adelantosIds, setAdelantosIds] = useState<string[]>([]);
   const [observacion, setObservacion] = useState("");
-  const [cotizacion, setCotizacion] = useState<Cotizacion | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [calculo, setCalculo] = useState<{ clave: string; datos?: Cotizacion; error?: string }>();
+
   const [referencia, setReferencia] = useState("");
   const [fechaPago, setFechaPago] = useState(() => {
     const hoy = new Date();
@@ -72,12 +67,12 @@ export default function LiquidacionMultimes({
 
   const alternar = (id: string, marcado: boolean, actual: string[], cambiar: (v: string[]) => void) => {
     cambiar(marcado ? [...actual, id] : actual.filter((x) => x !== id));
-    setCotizacion(null);
   };
   const recargar = () => {
     saldos.recargar();
     adelantos.recargar();
     liquidaciones.recargar();
+    setRevision(v => v + 1);
     alCambiar?.();
   };
   const solicitud = () => ({
@@ -85,21 +80,29 @@ export default function LiquidacionMultimes({
     adelanto_ids: adelantosIds, porcentaje_manual: porcentaje || "0",
     observacion_adelantos: observacion.trim() || null,
   });
-  const cotizar = async () => {
-    setOcupado(true);
-    setMensaje("");
-    try {
-      const r = await enviarJson<Cotizacion>(
-        "/api/v1/responsable/pagos/cotizar", "POST", solicitud(),
-      );
-      setCotizacion(r);
-    } catch (error) {
-      setCotizacion(null);
-      setMensaje(error instanceof Error ? error.message : String(error));
-    } finally {
-      setOcupado(false);
-    }
-  };
+  const rangoValido = Boolean(desde && hasta && desde <= hasta);
+  const porcentajeValido = Number(porcentaje) >= 0 && Number(porcentaje) <= 100;
+  const cuerpo = rangoValido && porcentajeValido ? JSON.stringify(solicitud()) : "";
+  const claveCalculo = `${revision}:${cuerpo}`;
+  const cotizacion = calculo?.clave === claveCalculo ? calculo.datos : undefined;
+  const errorCalculo = calculo?.clave === claveCalculo ? calculo.error : undefined;
+  const calculando = Boolean(cuerpo && calculo?.clave !== claveCalculo);
+  useEffect(() => {
+    if (!cuerpo) return;
+    let vigente = true;
+    const demora = window.setTimeout(() => {
+      void enviarJson<Cotizacion>("/api/v1/responsable/pagos/cotizar", "POST", JSON.parse(cuerpo))
+        .then(datos => { if (vigente) setCalculo({ clave: claveCalculo, datos }); })
+        .catch(error => {
+          if (vigente) setCalculo({ clave: claveCalculo, error: error instanceof Error ? error.message : String(error) });
+        });
+    }, 300);
+    return () => {
+      vigente = false;
+      window.clearTimeout(demora);
+    };
+  }, [cuerpo, claveCalculo]);
+
   const programar = async () => {
     if (omitidos > 0 && observacion.trim().length < 8) {
       setMensaje("Hay adelantos no seleccionados. Indique una observación de al menos 8 caracteres.");
@@ -109,7 +112,6 @@ export default function LiquidacionMultimes({
     setMensaje("");
     try {
       await enviarJson("/api/v1/responsable/pagos/programar", "POST", solicitud());
-      setCotizacion(null);
       setSaldosIds([]);
       setAdelantosIds([]);
       setObservacion("");
@@ -181,11 +183,11 @@ export default function LiquidacionMultimes({
     </p>
     <div className="filtros">
       <label>Desde <input type="date" value={desde}
-        onChange={(e) => { setDesde(e.target.value); setCotizacion(null); }}/></label>
+        onChange={(e) => { setDesde(e.target.value); }}/></label>
       <label>Hasta <input type="date" value={hasta}
-        onChange={(e) => { setHasta(e.target.value); setCotizacion(null); }}/></label>
+        onChange={(e) => { setHasta(e.target.value); }}/></label>
       <label>% de usuario <input type="number" min="0" max="100" step="0.0001"
-        value={porcentaje} onChange={(e) => { setPorcentaje(e.target.value); setCotizacion(null); }} /></label>
+        value={porcentaje} onChange={(e) => { setPorcentaje(e.target.value); }} /></label>
     </div>
     <h4>Saldos de compras de meses anteriores</h4>
     <div className="filtros">
@@ -222,12 +224,15 @@ export default function LiquidacionMultimes({
         placeholder="Explica por qué se descontarán en otra liquidación" rows={2} />
     </label>}
     <div className="acciones">
-      <button disabled={ocupado || !desde || !hasta} onClick={() => void cotizar()}>
-        Calcular liquidación
-      </button>
       <button disabled={ocupado || !cotizacion || (omitidos > 0 && observacion.trim().length < 8)}
         onClick={() => void programar()}>Programar liquidación revisada</button>
     </div>
+    {!rangoValido && <p role="alert">Selecciona un rango de fechas válido.</p>}
+    {!porcentajeValido && <p role="alert">El porcentaje debe estar entre 0 y 100.</p>}
+    {calculando && <p role="status">Calculando liquidación…</p>}
+    {errorCalculo && <p role="alert">{errorCalculo}{" "}
+      <button type="button" onClick={() => setRevision(v => v + 1)}>Reintentar cálculo</button>
+    </p>}
     {cotizacion && <p role="status">
       Producción del periodo: {formatearMonto(moneda, cotizacion.produccion)} ·
       Saldos incluidos: {formatearMonto(moneda, cotizacion.saldos_agregados)} ·

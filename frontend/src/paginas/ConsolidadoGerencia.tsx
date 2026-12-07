@@ -1,3 +1,4 @@
+import { rangoDelMes } from "./rangoDelMes";
 import { useState } from "react";
 
 import { conParametros, useDatos } from "../api";
@@ -42,6 +43,14 @@ export default function ConsolidadoGerencia() {
       <button className={grupo === "RESPONSABLE" ? "activo" : undefined} onClick={() => setGrupo("RESPONSABLE")}>Por responsables</button>
     </div>
     <div className="filtros">
+      <label>Mes <input type="month" value={desde && hasta && desde.slice(0, 7) === hasta.slice(0, 7) ? desde.slice(0, 7) : ""}
+        onChange={e => {
+          if (!e.target.value) return;
+          const rango = rangoDelMes(e.target.value);
+          setDesde(rango.desde);
+          setHasta(rango.hasta);
+          setFiltrado(true);
+        }} /></label>
       <label>Desde <input type="date" value={desde} onChange={e => { setDesde(e.target.value); setFiltrado(true); }} /></label>
       <label>Hasta <input type="date" value={hasta} onChange={e => { setHasta(e.target.value); setFiltrado(true); }} /></label>
       <label>Moneda <select value={moneda} onChange={e => setMoneda(e.target.value as Moneda)}>

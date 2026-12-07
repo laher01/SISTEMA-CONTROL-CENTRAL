@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
+import { rangoDelMes } from "./rangoDelMes";
 import ConsolidadoGerencia from "./ConsolidadoGerencia";
 
 vi.mock("../api", () => ({
@@ -15,6 +16,7 @@ vi.mock("../api", () => ({
 
 it("presenta tarjetas A/B y los cinco encabezados ordenables en la vista compartida", () => {
   const html = renderToStaticMarkup(createElement(ConsolidadoGerencia));
+  expect(html).toContain('type="month"');
   expect(html).toContain("Total Tipo A");
   expect(html).toContain("Total Tipo B");
   expect(html.match(/class="encabezado-orden"/g)).toHaveLength(5);
@@ -22,4 +24,10 @@ it("presenta tarjetas A/B y los cinco encabezados ordenables en la vista compart
   for (const titulo of ["Cliente receptor", "Registros", "Tipo A", "Tipo B", "Producción del periodo"]) {
     expect(html).toContain(titulo);
   }
+});
+
+
+it("convierte el mes seleccionado en el rango completo, incluso en febrero bisiesto", () => {
+  expect(rangoDelMes("2026-11")).toEqual({ desde: "2026-11-01", hasta: "2026-11-30" });
+  expect(rangoDelMes("2028-02")).toEqual({ desde: "2028-02-01", hasta: "2028-02-29" });
 });

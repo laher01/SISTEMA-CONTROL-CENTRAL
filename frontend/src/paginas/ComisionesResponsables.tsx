@@ -1,3 +1,4 @@
+import { rangoDelMes } from "./rangoDelMes";
 import { useState } from "react";
 import { usePeriodoPedidos } from "./ProduccionPedidos";
 
@@ -54,13 +55,6 @@ type Pago = {
   fecha_reprogramada: string | null;
 };
 type Cambio = { fecha: string; datos: { actor?: string; anterior?: string; nuevo?: string; motivo?: string } };
-
-function rangoDelMes(mes: string) {
-  const anio = Number(mes.slice(0, 4));
-  const numero = Number(mes.slice(5, 7));
-  const ultimo = new Date(Date.UTC(anio, numero, 0)).getUTCDate();
-  return { desde: `${mes}-01`, hasta: `${mes}-${ultimo}` };
-}
 
 function Historial({ fila }: { fila: Fila }) {
   const { datos, error } = useDatos<Cambio[]>(
@@ -313,6 +307,8 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
       cuando el rango es parcial. Exceder un pedido genera aviso y no impide el pago.
     </p>
     <div className="filtros pagos-filtros-periodo">
+      <label>Mes <input type="month" value={desde && hasta && desde.slice(0, 7) === hasta.slice(0, 7) ? desde.slice(0, 7) : ""}
+        onChange={e => setRango(e.target.value ? rangoDelMes(e.target.value) : null)} /></label>
       <label>Desde <input type="date" value={desde} onChange={(e) => setRango({ desde: e.target.value, hasta })} /></label>
       <label>Hasta <input type="date" value={hasta} onChange={(e) => setRango({ desde, hasta: e.target.value })} /></label>
       <label>Moneda <select value={moneda} onChange={(e) => setMoneda(e.target.value as "PEN" | "USD")}>
