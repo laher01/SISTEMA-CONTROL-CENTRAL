@@ -38,6 +38,8 @@ def login(
     request: Request,
 ) -> SesionOut:
     tenant_host = tenant_de_host(request, session, settings)
+    if datos.plataforma and tenant_host is not None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Credenciales inválidas")
     if (
         tenant_host is not None
         and datos.espacio
@@ -50,6 +52,8 @@ def login(
         if tenant_host
         else (datos.espacio or settings.tenant_default).strip()
     )
+    if datos.plataforma:
+        espacio = "PLATFORM"
     tenant_codigo = session.scalar(
         select(Tenant).where(func.upper(Tenant.codigo) == espacio.upper())
     )
@@ -110,6 +114,9 @@ def login(
     rol = _rol_de_cuenta(session, cuenta)
     if rol is None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "La cuenta no tiene un rol activo")
+
+    if datos.plataforma and rol != "SUPERADMIN":
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Credenciales inválidas")
 
     horas_sesion = config.duracion_sesion_horas if config else settings.session_hours
     sesion, token = crear_sesion(session, cuenta, rol, horas_sesion)

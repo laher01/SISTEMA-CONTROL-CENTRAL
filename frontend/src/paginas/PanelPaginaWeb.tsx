@@ -58,7 +58,7 @@ export default function PanelPaginaWeb() {
           <li>Versiones: borrador, vista previa, aprobación, publicación y restauración.</li>
         </ul>
         <p>
-          <a href="/bienvenida" target="_blank" rel="noopener noreferrer">
+          <a href="https://nexomarnegocioseirl.online/" target="_blank" rel="noopener noreferrer">
             Ver presentación pública actual
           </a>
         </p>

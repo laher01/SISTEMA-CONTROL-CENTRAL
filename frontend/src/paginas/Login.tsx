@@ -3,7 +3,10 @@ import { useState, type FormEvent } from "react";
 import { enviarJson, useDatos } from "../api";
 import type { SesionActual } from "../tipos";
 
-export function Login({ alIngresar }: { alIngresar: () => void }) {
+export function Login({ alIngresar, plataforma = false }: {
+  alIngresar: () => void;
+  plataforma?: boolean;
+}) {
   const [espacio, setEspacio] = useState("");
   const [login, setLogin] = useState("");
   const [clave, setClave] = useState("");
@@ -24,7 +27,7 @@ export function Login({ alIngresar }: { alIngresar: () => void }) {
     setError("");
     setEnviando(true);
     try {
-      await enviarJson<SesionActual>("/api/v1/auth/login", "POST", { espacio: administracion?.por_subdominio ? null : espacio.trim() || null, login, clave });
+      await enviarJson<SesionActual>("/api/v1/auth/login", "POST", { plataforma, espacio: plataforma || administracion?.por_subdominio ? null : espacio.trim() || null, login, clave });
       alIngresar();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -54,12 +57,16 @@ export function Login({ alIngresar }: { alIngresar: () => void }) {
   };
 
   return (
-    <main className="login-contenedor">
+    <main className={plataforma ? "login-contenedor login-plataforma" : "login-contenedor"}>
+      {plataforma && <aside className="login-marca">
+        <a href="/">FACT CENTRAL</a>
+        <p>Consola de plataforma</p>
+      </aside>}
       <section className="login-tarjeta">
-        <h1>FACT CENTRAL</h1>
-        <p className="tenue">{administracion?.por_subdominio ? `Administración: ${administracion.nombre}` : "Ingresa con la cuenta asignada por Administración."}</p>
+        <h1>{plataforma ? "Acceso SUPERADMIN" : "FACT CENTRAL"}</h1>
+        <p className="tenue">{plataforma ? "Usa tu cuenta de plataforma." : administracion?.por_subdominio ? `Administración: ${administracion.nombre}` : "Ingresa con la cuenta asignada por Administración."}</p>
         <form onSubmit={ingresar} className="login-formulario">
-          {!administracion?.por_subdominio && <label>
+          {!plataforma && !administracion?.por_subdominio && <label>
             Espacio administrativo
             <input value={espacio} onChange={(e) => setEspacio(e.target.value)} placeholder="Código o nombre de Administración" autoComplete="organization" />
           </label>}
@@ -88,7 +95,7 @@ export function Login({ alIngresar }: { alIngresar: () => void }) {
           {error && <p className="error">{error}</p>}
         </form>
 
-        {accesoPublico?.registro_publico && (
+        {!plataforma && accesoPublico?.registro_publico && (
           <button
             type="button"
             className="enlace-boton"
@@ -98,7 +105,7 @@ export function Login({ alIngresar }: { alIngresar: () => void }) {
           </button>
         )}
 
-        {accesoPublico?.registro_publico && solicitar && (
+        {!plataforma && accesoPublico?.registro_publico && solicitar && (
           <form onSubmit={enviarSolicitud} className="login-formulario">
             <h3>Solicitar acceso</h3>
             <input
@@ -126,6 +133,7 @@ export function Login({ alIngresar }: { alIngresar: () => void }) {
             {mensajeSolicitud && <p>{mensajeSolicitud}</p>}
           </form>
         )}
+        {plataforma && <a href="/acceso-empresas">Ingresar a mi empresa</a>}
       </section>
     </main>
   );
