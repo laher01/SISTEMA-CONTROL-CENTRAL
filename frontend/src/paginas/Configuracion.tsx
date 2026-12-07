@@ -1142,6 +1142,34 @@ function AdministracionesPanel() {
       setCambiandoEstado(null);
     }
   };
+  const [gestionandoAcceso, setGestionandoAcceso] = useState(false);
+  const gestionarAcceso = async (a: AdministracionGlobal, restablecer: boolean) => {
+    const nuevo = restablecer
+      ? null
+      : window.prompt(`Nuevo usuario para ${a.nombre}`, a.login_administrador)?.trim();
+    if (!restablecer && !nuevo) return;
+    const accion = restablecer ? "Restablecer la clave" : `Cambiar el usuario a ${nuevo}`;
+    if (!window.confirm(`¿${accion} en ${a.nombre}? Se cerrarán las sesiones de esta cuenta.`)) return;
+    setGestionandoAcceso(true);
+    setNuevaCuenta(null);
+    setMensaje("");
+    try {
+      const acceso = await enviarJson<{ login: string; clave_temporal?: string }>(
+        `/api/v1/configuracion/administraciones/${a.id}/acceso-administrador`, "POST",
+        { login_actual: a.login_administrador, nuevo_login: nuevo },
+      );
+      if (acceso.clave_temporal) {
+        setNuevaCuenta({ codigo: a.codigo || a.nombre, login: acceso.login, clave_temporal: acceso.clave_temporal });
+      } else {
+        setMensaje(`Usuario de ${a.nombre} actualizado a ${acceso.login}.`);
+      }
+      recargar();
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : String(error));
+    } finally {
+      setGestionandoAcceso(false);
+    }
+  };
   const visibles = (datos ?? []).filter((a) =>
     [a.nombre, a.id, a.codigo, a.subdominio, a.login_administrador, a.url_ingreso].some(
       (valor) => valor?.toLowerCase().includes(texto.trim().toLowerCase()),
@@ -1198,7 +1226,14 @@ function AdministracionesPanel() {
             <td>{a.nombre}</td><td>{a.codigo || "Legado"}</td><td>{a.url_ingreso ? <>
               <a href={a.url_ingreso} target="_blank" rel="noopener noreferrer">{a.url_ingreso}</a>
               <small className="bloque tenue">{a.subdominio ? "Disponibilidad por verificar" : "Acceso compartido"}</small>
-            </> : a.subdominio ? `${a.subdominio} · Dominio base sin configurar` : "Sin asignar"}</td><td>{a.login_administrador || "Sin cuenta"}</td><td>{a.estado_suscripcion === "NO_IMPLEMENTADO" ? "Pendiente de implementar" : a.estado_suscripcion}</td><td>{a.origen}</td><td>{a.estado}</td><td>{a.id}</td><td>{a.documentos}</td><td>{a.expedientes}</td><td>{a.proveedores}</td><td>{a.receptores}</td><td>{a.responsables}</td><td>{a.administradores}</td>
+            </> : a.subdominio ? `${a.subdominio} · Dominio base sin configurar` : "Sin asignar"}</td><td>{a.login_administrador || "Sin cuenta"}
+              {a.login_administrador && a.estado === "ACTIVO" && a.codigo.toUpperCase() !== "PLATFORM" && (
+                <div className="acciones">
+                  <button type="button" disabled={gestionandoAcceso} onClick={() => void gestionarAcceso(a, false)}>Cambiar usuario</button>
+                  <button type="button" disabled={gestionandoAcceso} onClick={() => void gestionarAcceso(a, true)}>Restablecer clave</button>
+                </div>
+              )}
+            </td><td>{a.estado_suscripcion === "NO_IMPLEMENTADO" ? "Pendiente de implementar" : a.estado_suscripcion}</td><td>{a.origen}</td><td>{a.estado}</td><td>{a.id}</td><td>{a.documentos}</td><td>{a.expedientes}</td><td>{a.proveedores}</td><td>{a.receptores}</td><td>{a.responsables}</td><td>{a.administradores}</td>
             <td>{a.gerentes}</td><td>{a.secretarias}</td><td>{a.usuarios}</td>
             <td>{a.gestores}</td><td>{a.cuentas_activas}</td>
           </tr>
