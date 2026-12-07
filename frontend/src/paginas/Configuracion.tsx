@@ -1123,6 +1123,25 @@ function AdministracionesPanel() {
       setMensaje(error instanceof Error ? error.message : String(error));
     }
   };
+  const [cambiandoEstado, setCambiandoEstado] = useState<string | null>(null);
+  const cambiarEstado = async (administracion: AdministracionGlobal) => {
+    const suspender = administracion.estado === "ACTIVO";
+    const accion = suspender ? "Dar de baja" : "Reactivar";
+    const aviso = suspender ? " Se cerrarán las sesiones y se conservarán los datos." : "";
+    if (!window.confirm(`¿${accion} a ${administracion.nombre}?${aviso}`)) return;
+    setCambiandoEstado(administracion.id);
+    setMensaje("");
+    try {
+      await enviarJson(`/api/v1/configuracion/administraciones/${administracion.id}/estado`, "PATCH", {
+        estado: suspender ? "SUSPENDIDO" : "ACTIVO",
+      });
+      recargar();
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCambiandoEstado(null);
+    }
+  };
   const visibles = (datos ?? []).filter((a) =>
     [a.nombre, a.id, a.codigo, a.subdominio, a.login_administrador, a.url_ingreso].some(
       (valor) => valor?.toLowerCase().includes(texto.trim().toLowerCase()),
@@ -1169,7 +1188,13 @@ function AdministracionesPanel() {
         <thead><tr><th>Consulta</th><th>Administración</th><th>Código</th><th>URL de ingreso</th><th>Login administrador</th><th>Suscripción</th><th>Origen</th><th>Estado</th><th>Identificador</th><th>Documentos</th><th>Expedientes</th><th>Proveedores</th><th>Receptores</th><th>Responsables</th><th>Administradores</th><th>Gerentes</th><th>Secretaría</th><th>Usuarios</th><th>Gestores</th><th>Cuentas habilitadas</th></tr></thead>
         <tbody>{visibles.map((a) => (
           <tr key={a.id}>
-            <td><button type="button" aria-label={`Inspeccionar ${a.nombre}`} onClick={() => setInspeccionId(a.id)}>Inspeccionar</button></td>
+            <td><button type="button" aria-label={`Inspeccionar ${a.nombre}`} onClick={() => setInspeccionId(a.id)}>Inspeccionar</button>
+              {a.codigo.toUpperCase() !== "PLATFORM" && ["ACTIVO", "SUSPENDIDO"].includes(a.estado) &&
+                <button type="button" disabled={cambiandoEstado !== null}
+                  onClick={() => void cambiarEstado(a)}>
+                  {a.estado === "ACTIVO" ? "Dar de baja" : "Reactivar"}
+                </button>}
+            </td>
             <td>{a.nombre}</td><td>{a.codigo || "Legado"}</td><td>{a.url_ingreso ? <>
               <a href={a.url_ingreso} target="_blank" rel="noopener noreferrer">{a.url_ingreso}</a>
               <small className="bloque tenue">{a.subdominio ? "Disponibilidad por verificar" : "Acceso compartido"}</small>
@@ -1180,9 +1205,7 @@ function AdministracionesPanel() {
         ))}</tbody>
       </table>
       <p className="tenue">
-        La edición, suspensión, creación y eliminación de Administraciones requiere
-        incorporar estados de tenant, respaldo y auditoría. No se permite borrar
-        información de otros espacios desde esta vista.
+        Dar de baja cierra las sesiones y suspende el acceso. Los datos se conservan para una posible reactivación.
       </p>
     </section>
   );

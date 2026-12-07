@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.db import get_session
-from app.models import PermisoConfigurado
+from app.models import PermisoConfigurado, Tenant
 from app.security import ContextoAcceso, contexto_desde_token
 from app.storage import AlmacenLocal
 from app.tenant_host import validar_sesion_host
@@ -37,6 +37,9 @@ def get_contexto_actual(
     if contexto is None:
         session.commit()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sesión inválida o vencida")
+    tenant = session.get(Tenant, contexto.tenant_id)
+    if tenant is None or tenant.estado != "ACTIVO":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Administración inactiva")
     validar_sesion_host(request, session, settings, contexto.tenant_id)
     session.commit()
     return contexto

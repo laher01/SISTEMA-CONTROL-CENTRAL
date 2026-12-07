@@ -3,7 +3,7 @@ from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.models import CuentaAcceso, Miembro, Tenant
+from app.models import CuentaAcceso, Miembro, SesionAcceso, Tenant
 from tests.conftest import AuthPrueba
 
 
@@ -93,3 +93,36 @@ def test_alta_administrador_desde_superadmin(
     assert login_cruzado.status_code == 401, login_cruzado.text
 
     assert client.post("/api/v1/configuracion/administraciones", json=datos).status_code == 409
+
+    ruta_estado = f"/api/v1/configuracion/administraciones/{tenant.id}/estado"
+    auth_prueba.como_admin()
+    assert client.patch(ruta_estado, json={"estado": "SUSPENDIDO"}).status_code == 403
+    auth_prueba.como_superadmin()
+    plataforma = auth_prueba.contexto.tenant_id
+    assert (
+        client.patch(
+            f"/api/v1/configuracion/administraciones/{plataforma}/estado",
+            json={"estado": "SUSPENDIDO"},
+        ).status_code
+        == 409
+    )
+    assert client.patch(ruta_estado, json={"estado": "SUSPENDIDO"}).json() == {
+        "estado": "SUSPENDIDO"
+    }
+    session.expire_all()
+    assert (
+        session.scalar(
+            select(SesionAcceso).where(
+                SesionAcceso.cuenta_id == cuenta_nueva.id, SesionAcceso.revocada_at.is_(None)
+            )
+        )
+        is None
+    )
+    credenciales = {
+        "espacio": cuerpo["codigo"],
+        "login": cuerpo["login"],
+        "clave": cuerpo["clave_temporal"],
+    }
+    assert client.post("/api/v1/auth/login", json=credenciales).status_code == 401
+    assert client.patch(ruta_estado, json={"estado": "ACTIVO"}).json() == {"estado": "ACTIVO"}
+    assert client.post("/api/v1/auth/login", json=credenciales).status_code == 200
