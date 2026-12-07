@@ -235,8 +235,11 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
 
       {pestana === "LIQUIDACIONES" && sesion.rol !== "GERENTE" && (
         <>
-          <label>Mes a liquidar <input type="month" value={mesLiquidacion} onChange={(e) => setMesLiquidacion(e.target.value)} /></label>
           <div className="filtros">
+            <label>Mes a liquidar <input type="month" value={mesLiquidacion} onChange={(e) => setMesLiquidacion(e.target.value)} /></label>
+            <label>Moneda <select value={moneda} onChange={(e) => setMoneda(e.target.value as "PEN" | "USD")}>
+              <option value="PEN">PEN</option><option value="USD">USD</option>
+            </select></label>
             <select value={usuarioId} onChange={(e) => setUsuarioId(e.target.value)}>
               <option value="">Selecciona un Usuario</option>
               {usuarios.datos?.map((u) => (
@@ -250,8 +253,9 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
             )}
           </div>
 
-          {usuarioId && <LiquidacionMultimes
-            key={usuarioId + moneda}
+          {usuarioId && mesLiquidacion && <LiquidacionMultimes
+            key={`${usuarioId}:${moneda}:${mesLiquidacion}`}
+            mes={mesLiquidacion}
             usuarioId={usuarioId}
             moneda={moneda}
             porcentajeInicial={porcentajePredeterminado}
