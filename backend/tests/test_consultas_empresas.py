@@ -185,3 +185,49 @@ def test_configuracion_acepta_formato_dotenv_de_la_pc(client, auth_prueba, setti
     with patch.object(ce, "consultar_coactiva", return_value={"estado": "Con deuda"}) as consulta:
         assert client.get(f"{ruta}/coactiva/20601865484").status_code == 200
     consulta.assert_called_once_with("20601865484", "token-de-prueba", endpoint)
+
+
+def test_superadmin_controla_herencia_apiperu(client, auth_prueba, settings, session):
+    from cryptography.fernet import Fernet
+
+    from app.models import ConfiguracionConsultasEmpresa, Tenant
+
+    raiz = "/api/v1/empresas/consultas/configuracion"
+    settings.consultas_empresas_encryption_key = Fernet.generate_key().decode()
+    auth_prueba.como_admin()
+    admin = auth_prueba.contexto
+    datos = {"api_token": "token-de-nexomar", "endpoints": ce.ENDPOINTS}
+    assert client.patch(raiz, json=datos).status_code == 200
+    legado = session.get(ConfiguracionConsultasEmpresa, admin.tenant_id)
+    assert legado is not None
+    legado.endpoints = dict(ce.ENDPOINTS)
+    plataforma = Tenant(nombre="FACT CENTRAL PLATAFORMA", codigo="PLATFORM")
+    session.add(plataforma)
+    session.commit()
+    assert client.get(raiz).json()["modo"] == "GLOBAL"
+    assert client.patch(raiz, json=datos).status_code == 403
+    assert client.get(f"{raiz}-global").status_code == 403
+    auth_prueba.como_superadmin()
+    auth_prueba.contexto = replace(auth_prueba.contexto, tenant_id=plataforma.id)
+    assert client.get(f"{raiz}-global").json()["token_configurado"] is True
+
+    otro = Tenant(nombre="Labertec", codigo="LAB-TEST")
+    session.add(otro)
+    session.commit()
+    consulta = "/api/v1/empresas/consultas/coactiva/20000000001"
+    ruta_modo = f"{raiz}-global/{otro.id}/modo"
+    superadmin = auth_prueba.contexto
+    auth_prueba.contexto = replace(admin, tenant_id=otro.id)
+    with patch.object(ce, "consultar_coactiva", return_value={"estado": "Sin deuda"}) as llamado:
+        assert client.get(consulta).status_code == 200
+        llamado.assert_called_once_with("20000000001", datos["api_token"], ce.FUENTE_COACTIVA)
+    auth_prueba.contexto = superadmin
+    assert client.patch(ruta_modo, json={"modo": "TENANT"}).status_code == 200
+    auth_prueba.contexto = replace(admin, tenant_id=otro.id)
+    assert client.get(raiz).json()["token_configurado"] is False
+    assert (
+        client.patch(raiz, json={**datos, "api_token": "token-local-distinto"}).status_code == 200
+    )
+    with patch.object(ce, "consultar_coactiva", return_value={"estado": "Sin deuda"}) as llamado:
+        assert client.get(consulta).status_code == 200
+        llamado.assert_called_once_with("20000000001", "token-local-distinto", ce.FUENTE_COACTIVA)

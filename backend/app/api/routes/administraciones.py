@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from app.api.deps import OperativeAuthDep, SessionDep, SettingsDep
 from app.enums import RolMiembro
 from app.models import (
+    ConfiguracionConsultasEmpresa,
     CuentaAcceso,
     Documento,
     Empresa,
@@ -24,7 +25,7 @@ from app.models import (
     Tenant,
 )
 from app.security import crear_o_restablecer_cuenta
-from app.services import auditoria
+from app.services import auditoria, configuracion_apiperu
 from app.services.expedientes import expediente_tiene_documentos_activos
 from app.tenant_host import validar_subdominio
 
@@ -107,10 +108,18 @@ def listar_administraciones(
             .group_by(Miembro.tenant_id)
         )
     }
+    apiperu_por_tenant = {
+        config.tenant_id: config
+        for config in session.scalars(select(ConfiguracionConsultasEmpresa))
+    }
+    global_id = configuracion_apiperu.plataforma(session)
     dominio = settings.tenant_domain.strip().lower().rstrip(".")
     return [
         {
             "id": str(tenant.id),
+            "modo_apiperu": configuracion_apiperu.modo(
+                apiperu_por_tenant.get(tenant.id), global_id
+            ),
             "nombre": tenant.nombre,
             "codigo": tenant.codigo or "",
             "subdominio": tenant.subdominio or "",

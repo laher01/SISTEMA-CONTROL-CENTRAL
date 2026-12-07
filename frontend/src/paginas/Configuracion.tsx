@@ -1,3 +1,4 @@
+import ConfiguracionApiEmpresas from "../componentes/ConfiguracionApiEmpresas";
 import InspeccionTenant from "./InspeccionTenant";
 import PanelPaginaWeb from "./PanelPaginaWeb";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -23,7 +24,7 @@ const PERMISO = "ELIMINAR_REGISTROS";
 
 export default function Configuracion({ sesion }: { sesion: SesionActual }) {
   const [seccion, setSeccion] = useState<
-    "permisos" | "acceso" | "empresas" | "mantenimiento" | "administraciones" | "correos" | "pagina-web" | "notificaciones"
+    "permisos" | "acceso" | "empresas" | "mantenimiento" | "administraciones" | "correos" | "pagina-web" | "notificaciones" | "apiperu"
   >(sesion.rol === "SUPERADMIN" ? "administraciones" : window.location.search.includes("seccion=correos") ? "correos" : "permisos");
   const { datos, error, cargando, recargar } = useDatos<PermisoConfigurado[]>(
     "/api/v1/configuracion/permisos",
@@ -57,6 +58,7 @@ export default function Configuracion({ sesion }: { sesion: SesionActual }) {
           <>
             <button onClick={() => setSeccion("administraciones")}>Administraciones SaaS</button>
             <button onClick={() => setSeccion("pagina-web")}>Página web</button>
+            <button onClick={() => setSeccion("apiperu")}>Modificación de API</button>
           </>
         )}
       </div>
@@ -142,6 +144,7 @@ export default function Configuracion({ sesion }: { sesion: SesionActual }) {
 
       {seccion === "administraciones" && sesion.rol === "SUPERADMIN" && <AdministracionesPanel />}
       {seccion === "pagina-web" && sesion.rol === "SUPERADMIN" && <PanelPaginaWeb />}
+      {seccion === "apiperu" && sesion.rol === "SUPERADMIN" && <ConfiguracionApiperuGlobal />}
       {seccion === "acceso" && sesion.rol === "ADMINISTRADOR" && <ConfiguracionAccesoPanel />}
       {seccion === "notificaciones" && sesion.rol === "ADMINISTRADOR" && <NotificacionesPanel />}
       {seccion === "empresas" && sesion.rol === "ADMINISTRADOR" && <EmpresasRegistradasPanel />}
@@ -1072,6 +1075,7 @@ function EmpresasRegistradasPanel() {
 interface AdministracionGlobal {
   url_ingreso?: string;
   login_administrador: string;
+  modo_apiperu?: "GLOBAL" | "TENANT";
   documentos: number;
   expedientes: number;
   empresas: number;
@@ -1091,6 +1095,43 @@ interface AdministracionGlobal {
   codigo: string;
   origen: string;
   estado: string;
+}
+
+function ConfiguracionApiperuGlobal() {
+  const { datos, error, cargando, recargar } = useDatos<AdministracionGlobal[]>(
+    "/api/v1/configuracion/administraciones",
+  );
+  const [mensaje, setMensaje] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const cambiarModo = async (a: AdministracionGlobal, modo: string) => {
+    setOcupado(true);
+    setMensaje("");
+    try {
+      await enviarJson(`/api/v1/empresas/consultas/configuracion-global/${a.id}/modo`, "PATCH", { modo });
+      recargar();
+    } catch (e) {
+      setMensaje(e instanceof Error ? e.message : "No se pudo cambiar el modo");
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  return <section className="panel-configuracion">
+    <h3>APIPERU</h3>
+    <ConfiguracionApiEmpresas global />
+    <h4>Gestión por administración</h4>
+    {cargando && <p>Cargando administraciones…</p>}
+    {(error || mensaje) && <p role="alert">{mensaje || error}</p>}
+    {(datos ?? []).filter(a => a.codigo.toUpperCase() !== "PLATFORM").map(a =>
+      <p key={a.id}><label>{a.nombre}{" "}
+        <select value={a.modo_apiperu ?? "GLOBAL"} disabled={ocupado || cargando}
+          onChange={e => void cambiarModo(a, e.target.value)}>
+          <option value="GLOBAL">Gestión global</option>
+          <option value="TENANT">Gestión del subdominio</option>
+        </select>
+      </label></p>
+    )}
+  </section>;
 }
 
 function AdministracionesPanel() {
