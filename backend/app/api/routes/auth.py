@@ -109,6 +109,9 @@ def login(
             "La cuenta requiere un correo verificado",
         )
 
+    if tenant.estado_suscripcion(settings.hoy()) == "PRUEBA_VENCIDA":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "El período de prueba ha vencido")
+
     cuenta.intentos_fallidos = 0
     cuenta.bloqueado_hasta = None
     rol = _rol_de_cuenta(session, cuenta)

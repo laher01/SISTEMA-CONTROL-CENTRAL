@@ -3,7 +3,7 @@
 import hmac
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, status
@@ -114,6 +114,7 @@ def listar_administraciones(
     }
     global_id = configuracion_apiperu.plataforma(session)
     dominio = settings.tenant_domain.strip().lower().rstrip(".")
+    hoy = settings.hoy()
     return [
         {
             "id": str(tenant.id),
@@ -145,7 +146,11 @@ def listar_administraciones(
             "usuarios": miembros.get((tenant.id, RolMiembro.USUARIO), 0),
             "gestores": gestores.get(tenant.id, 0),
             "cuentas_activas": cuentas.get(tenant.id, 0),
-            "estado_suscripcion": "NO_IMPLEMENTADO",
+            "estado_suscripcion": tenant.estado_suscripcion(hoy),
+            "prueba_hasta": tenant.prueba_hasta.isoformat() if tenant.prueba_hasta else "",
+            "suscripcion_activada": (
+                tenant.suscripcion_activada.isoformat() if tenant.suscripcion_activada else ""
+            ),
         }
         for tenant in session.scalars(select(Tenant).order_by(Tenant.nombre))
     ]
@@ -287,6 +292,70 @@ def cambiar_estado_administracion(
         )
         session.commit()
     return {"estado": datos.estado}
+
+
+class AmpliarPruebaIn(BaseModel):
+    accion: Literal["AMPLIAR_PRUEBA"]
+    dias: int = Field(ge=1)
+
+
+class ActivarSuscripcionIn(BaseModel):
+    accion: Literal["ACTIVAR_SUSCRIPCION"]
+
+
+@router.patch("/{tenant_id}/suscripcion")
+def actualizar_suscripcion(
+    tenant_id: uuid.UUID,
+    datos: AmpliarPruebaIn | ActivarSuscripcionIn,
+    session: SessionDep,
+    auth: OperativeAuthDep,
+    settings: SettingsDep,
+) -> dict[str, str]:
+    if auth.rol != RolMiembro.SUPERADMIN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Exclusivo de SUPERADMIN")
+    tenant = session.scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
+    if tenant is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Administración no encontrada")
+    if tenant.id == auth.tenant_id or (tenant.codigo or "").upper() == "PLATFORM":
+        raise HTTPException(status.HTTP_409_CONFLICT, "La plataforma está protegida")
+    if tenant.estado != "ACTIVO":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Seleccione una administración activa")
+
+    hoy = settings.hoy()
+    antes = tenant.prueba_hasta.isoformat() if tenant.prueba_hasta else ""
+    if tenant.suscripcion_activada is None:
+        if isinstance(datos, AmpliarPruebaIn):
+            try:
+                tenant.prueba_hasta = max(tenant.prueba_hasta or hoy, hoy) + timedelta(
+                    days=datos.dias
+                )
+            except OverflowError:
+                raise HTTPException(422, "El vencimiento excede el rango de fechas") from None
+        else:
+            tenant.suscripcion_activada = hoy
+        auditoria.registrar(
+            session,
+            tenant.id,
+            "TENANT_SUSCRIPCION_ACTUALIZADA",
+            "tenant",
+            tenant.id,
+            {
+                "actor_cuenta_id": str(auth.cuenta_id),
+                "accion": datos.accion,
+                "prueba_hasta_anterior": antes,
+                "prueba_hasta": tenant.prueba_hasta.isoformat() if tenant.prueba_hasta else "",
+            },
+        )
+        session.commit()
+    elif isinstance(datos, AmpliarPruebaIn):
+        raise HTTPException(status.HTTP_409_CONFLICT, "La suscripción ya está activa")
+    return {
+        "estado": tenant.estado_suscripcion(hoy),
+        "prueba_hasta": tenant.prueba_hasta.isoformat() if tenant.prueba_hasta else "",
+        "suscripcion_activada": (
+            tenant.suscripcion_activada.isoformat() if tenant.suscripcion_activada else ""
+        ),
+    }
 
 
 class AccesoAdministradorIn(BaseModel):

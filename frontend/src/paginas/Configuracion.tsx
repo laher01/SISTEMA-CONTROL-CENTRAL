@@ -24,7 +24,7 @@ const PERMISO = "ELIMINAR_REGISTROS";
 
 export default function Configuracion({ sesion }: { sesion: SesionActual }) {
   const [seccion, setSeccion] = useState<
-    "permisos" | "acceso" | "empresas" | "mantenimiento" | "administraciones" | "correos" | "pagina-web" | "notificaciones" | "apiperu"
+    "permisos" | "acceso" | "empresas" | "mantenimiento" | "administraciones" | "correos" | "pagina-web" | "notificaciones" | "apiperu" | "suscripciones"
   >(sesion.rol === "SUPERADMIN" ? "administraciones" : window.location.search.includes("seccion=correos") ? "correos" : "permisos");
   const { datos, error, cargando, recargar } = useDatos<PermisoConfigurado[]>(
     "/api/v1/configuracion/permisos",
@@ -59,6 +59,7 @@ export default function Configuracion({ sesion }: { sesion: SesionActual }) {
             <button onClick={() => setSeccion("administraciones")}>Administraciones SaaS</button>
             <button onClick={() => setSeccion("pagina-web")}>Página web</button>
             <button onClick={() => setSeccion("apiperu")}>Modificación de API</button>
+            <button onClick={() => setSeccion("suscripciones")}>Suscripciones</button>
           </>
         )}
       </div>
@@ -144,6 +145,7 @@ export default function Configuracion({ sesion }: { sesion: SesionActual }) {
 
       {seccion === "administraciones" && sesion.rol === "SUPERADMIN" && <AdministracionesPanel />}
       {seccion === "pagina-web" && sesion.rol === "SUPERADMIN" && <PanelPaginaWeb />}
+      {seccion === "suscripciones" && sesion.rol === "SUPERADMIN" && <SuscripcionesPanel />}
       {seccion === "apiperu" && sesion.rol === "SUPERADMIN" && <ConfiguracionApiperuGlobal />}
       {seccion === "acceso" && sesion.rol === "ADMINISTRADOR" && <ConfiguracionAccesoPanel />}
       {seccion === "notificaciones" && sesion.rol === "ADMINISTRADOR" && <NotificacionesPanel />}
@@ -1092,9 +1094,87 @@ interface AdministracionGlobal {
   gestores: number;
   cuentas_activas: number;
   estado_suscripcion: string;
+  prueba_hasta?: string;
+  suscripcion_activada?: string;
   codigo: string;
   origen: string;
   estado: string;
+}
+
+const ESTADOS_SUSCRIPCION: Record<string, string> = {
+  SIN_ASIGNAR: "Sin período asignado",
+  EN_PRUEBA: "En prueba",
+  PRUEBA_VENCIDA: "Prueba vencida",
+  ACTIVA: "Suscripción activa",
+};
+
+function SuscripcionesPanel() {
+  const { datos, error, cargando, recargar } = useDatos<AdministracionGlobal[]>(
+    "/api/v1/configuracion/administraciones",
+  );
+  const [tenantId, setTenantId] = useState("");
+  const [dias, setDias] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const [mensaje, setMensaje] = useState("");
+  const [fallo, setFallo] = useState("");
+  const activos = (datos ?? []).filter(a => a.estado === "ACTIVO" && a.codigo.toUpperCase() !== "PLATFORM");
+  const tenant = activos.find(a => a.id === tenantId);
+
+  async function actualizar(accion: "AMPLIAR_PRUEBA" | "ACTIVAR_SUSCRIPCION") {
+    if (!tenant || guardando) return;
+    const texto = accion === "AMPLIAR_PRUEBA" ? `Agregar ${dias} días de prueba` : "Activar la suscripción";
+    if (!window.confirm(`¿${texto} para ${tenant.nombre}?`)) return;
+    setGuardando(true);
+    setMensaje("");
+    setFallo("");
+    try {
+      const estado = await enviarJson<{ estado: string; prueba_hasta: string }>(
+        `/api/v1/configuracion/administraciones/${tenant.id}/suscripcion`, "PATCH",
+        accion === "AMPLIAR_PRUEBA" ? { accion, dias: Number(dias) } : { accion },
+      );
+      setMensaje(accion === "AMPLIAR_PRUEBA" ? `Prueba vigente hasta el ${estado.prueba_hasta}.` : "Suscripción activada.");
+      setDias("");
+      recargar();
+    } catch (e) {
+      setFallo(e instanceof Error ? e.message : "No se pudo actualizar la suscripción.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return <section className="panel-configuracion">
+    <h3>Suscripciones</h3>
+    <label>Administración activa{" "}
+      <select value={tenantId} disabled={cargando || guardando} onChange={e => {
+        setTenantId(e.target.value);
+        setDias("");
+        setMensaje("");
+        setFallo("");
+      }}>
+        <option value="">Seleccionar administración</option>
+        {activos.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+      </select>
+    </label>
+    {(error || fallo) && <p role="alert">{fallo || error}</p>}
+    {mensaje && <p role="status">{mensaje}</p>}
+    {tenant && <>
+      <p><strong>{ESTADOS_SUSCRIPCION[tenant.estado_suscripcion] ?? tenant.estado_suscripcion}</strong></p>
+      {tenant.prueba_hasta && <p>Vencimiento de prueba: {tenant.prueba_hasta}</p>}
+      {tenant.suscripcion_activada && <p>Suscripción activada el {tenant.suscripcion_activada}</p>}
+      {tenant.estado_suscripcion !== "ACTIVA" && <>
+        <form className="acciones" onSubmit={e => { e.preventDefault(); void actualizar("AMPLIAR_PRUEBA"); }}>
+          <label>Días adicionales{" "}
+            <input type="number" min={1} step={1} value={dias} required
+              disabled={guardando || cargando} onChange={e => setDias(e.target.value)} />
+          </label>
+          <button type="submit" disabled={guardando || cargando}>Ampliar prueba</button>
+        </form>
+        <button type="button" disabled={guardando || cargando}
+          onClick={() => void actualizar("ACTIVAR_SUSCRIPCION")}>Activar suscripción</button>
+        <p className="tenue">La activación es manual y no genera un cobro.</p>
+      </>}
+    </>}
+  </section>;
 }
 
 function ConfiguracionApiperuGlobal() {
@@ -1242,7 +1322,6 @@ function AdministracionesPanel() {
       <p className="tenue">
         Exclusivo de SUPERADMIN. Cada Administración conserva su propio espacio y datos.
         Las cuentas activas son credenciales habilitadas, no sesiones conectadas actualmente.
-        El estado comercial de suscripción todavía no está implementado.
       </p>
       <div className="acciones">
         <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar nombre, código, subdominio o usuario" />
@@ -1274,7 +1353,7 @@ function AdministracionesPanel() {
                   <button type="button" disabled={gestionandoAcceso} onClick={() => void gestionarAcceso(a, true)}>Restablecer clave</button>
                 </div>
               )}
-            </td><td>{a.estado_suscripcion === "NO_IMPLEMENTADO" ? "Pendiente de implementar" : a.estado_suscripcion}</td><td>{a.origen}</td><td>{a.estado}</td><td>{a.id}</td><td>{a.documentos}</td><td>{a.expedientes}</td><td>{a.proveedores}</td><td>{a.receptores}</td><td>{a.responsables}</td><td>{a.administradores}</td>
+            </td><td>{ESTADOS_SUSCRIPCION[a.estado_suscripcion] ?? a.estado_suscripcion}</td><td>{a.origen}</td><td>{a.estado}</td><td>{a.id}</td><td>{a.documentos}</td><td>{a.expedientes}</td><td>{a.proveedores}</td><td>{a.receptores}</td><td>{a.responsables}</td><td>{a.administradores}</td>
             <td>{a.gerentes}</td><td>{a.secretarias}</td><td>{a.usuarios}</td>
             <td>{a.gestores}</td><td>{a.cuentas_activas}</td>
           </tr>

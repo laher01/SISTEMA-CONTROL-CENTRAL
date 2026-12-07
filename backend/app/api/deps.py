@@ -41,6 +41,8 @@ def get_contexto_actual(
     if tenant is None or tenant.estado != "ACTIVO":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Administración inactiva")
     validar_sesion_host(request, session, settings, contexto.tenant_id)
+    if tenant.estado_suscripcion(settings.hoy()) == "PRUEBA_VENCIDA":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "El período de prueba ha vencido")
     session.commit()
     return contexto
 

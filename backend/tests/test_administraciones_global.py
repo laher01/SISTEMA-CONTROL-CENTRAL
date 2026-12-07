@@ -19,4 +19,4 @@ def test_inventario_tenants_exclusivo_superadmin(
     assert registros[0]["nombre"] == "pruebas"
     assert registros[0]["usuarios"] == 1
     assert registros[0]["cuentas_activas"] == 1
-    assert registros[0]["estado_suscripcion"] == "NO_IMPLEMENTADO"
+    assert registros[0]["estado_suscripcion"] == "SIN_ASIGNAR"
