@@ -21,12 +21,14 @@ def test_subdominios_unicos_y_sesion_aislada(session: Session) -> None:
     session.add_all([admin_a, admin_b])
     session.commit()
     config = Settings(tenant_domain="nexomarnegocioseirl.online")
-    assert tenant_de_host(_request("labertec.nexomarnegocioseirl.online"), session, config) == admin_a
-    assert tenant_de_host(_request("arevalo.nexomarnegocioseirl.online"), session, config) == admin_b
+    host_labertec = _request("labertec.nexomarnegocioseirl.online")
+    host_arevalo = _request("arevalo.nexomarnegocioseirl.online")
+    assert tenant_de_host(host_labertec, session, config) == admin_a
+    assert tenant_de_host(host_arevalo, session, config) == admin_b
     assert tenant_de_host(_request("app.nexomarnegocioseirl.online"), session, config) is None
-    validar_sesion_host(_request("labertec.nexomarnegocioseirl.online"), session, config, admin_a.id)
+    validar_sesion_host(host_labertec, session, config, admin_a.id)
     with pytest.raises(HTTPException) as error:
-        validar_sesion_host(_request("arevalo.nexomarnegocioseirl.online"), session, config, admin_a.id)
+        validar_sesion_host(host_arevalo, session, config, admin_a.id)
     assert error.value.status_code == 403
     with pytest.raises(HTTPException) as desconocido:
         tenant_de_host(_request("desconocida.nexomarnegocioseirl.online"), session, config)
