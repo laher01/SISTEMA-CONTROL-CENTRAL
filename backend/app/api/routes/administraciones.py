@@ -32,6 +32,7 @@ router = APIRouter(prefix="/configuracion/administraciones", tags=["configuracio
 def listar_administraciones(
     session: SessionDep,
     auth: OperativeAuthDep,
+    settings: SettingsDep,
 ) -> list[dict[str, str | int]]:
     """Inventario de tenants, sin conceder acceso operativo cruzado."""
     if auth.rol != RolMiembro.SUPERADMIN:
@@ -95,12 +96,20 @@ def listar_administraciones(
             .group_by(Miembro.tenant_id)
         )
     }
+    dominio = settings.tenant_domain.strip().lower().rstrip(".")
     return [
         {
             "id": str(tenant.id),
             "nombre": tenant.nombre,
             "codigo": tenant.codigo or "",
             "subdominio": tenant.subdominio or "",
+            "url_ingreso": (
+                f"https://{tenant.subdominio}.{dominio}/ingresar"
+                if tenant.subdominio and dominio
+                else settings.tenant_default_url
+                if tenant.nombre == settings.tenant_default and not tenant.subdominio
+                else ""
+            ),
             "login_administrador": accesos.get(tenant.id, ""),
             "origen": tenant.origen_alta,
             "estado": tenant.estado,

@@ -1070,6 +1070,7 @@ function EmpresasRegistradasPanel() {
 
 
 interface AdministracionGlobal {
+  url_ingreso?: string;
   login_administrador: string;
   documentos: number;
   expedientes: number;
@@ -1123,7 +1124,9 @@ function AdministracionesPanel() {
     }
   };
   const visibles = (datos ?? []).filter((a) =>
-    a.nombre.toLowerCase().includes(texto.toLowerCase()) || a.id.includes(texto),
+    [a.nombre, a.id, a.codigo, a.subdominio, a.login_administrador, a.url_ingreso].some(
+      (valor) => valor?.toLowerCase().includes(texto.trim().toLowerCase()),
+    ),
   );
   return (
     <section className="panel-configuracion">
@@ -1154,7 +1157,7 @@ function AdministracionesPanel() {
         El estado comercial de suscripción todavía no está implementado.
       </p>
       <div className="acciones">
-        <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar Administración o UUID" />
+        <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar nombre, código, subdominio o usuario" />
         <button onClick={() => recargar()}>Actualizar</button>
       </div>
       {cargando && <p>Cargando Administraciones…</p>}
@@ -1163,11 +1166,14 @@ function AdministracionesPanel() {
       {inspeccionId && <InspeccionTenant tenantId={inspeccionId} cerrar={() => setInspeccionId(null)} />}
 
       <table>
-        <thead><tr><th>Consulta</th><th>Administración</th><th>Código</th><th>Subdominio</th><th>Login administrador</th><th>Suscripción</th><th>Origen</th><th>Estado</th><th>Identificador</th><th>Documentos</th><th>Expedientes</th><th>Proveedores</th><th>Receptores</th><th>Responsables</th><th>Administradores</th><th>Gerentes</th><th>Secretaría</th><th>Usuarios</th><th>Gestores</th><th>Cuentas habilitadas</th></tr></thead>
+        <thead><tr><th>Consulta</th><th>Administración</th><th>Código</th><th>URL de ingreso</th><th>Login administrador</th><th>Suscripción</th><th>Origen</th><th>Estado</th><th>Identificador</th><th>Documentos</th><th>Expedientes</th><th>Proveedores</th><th>Receptores</th><th>Responsables</th><th>Administradores</th><th>Gerentes</th><th>Secretaría</th><th>Usuarios</th><th>Gestores</th><th>Cuentas habilitadas</th></tr></thead>
         <tbody>{visibles.map((a) => (
           <tr key={a.id}>
             <td><button type="button" aria-label={`Inspeccionar ${a.nombre}`} onClick={() => setInspeccionId(a.id)}>Inspeccionar</button></td>
-            <td>{a.nombre}</td><td>{a.codigo || "Legado"}</td><td>{a.subdominio || "Sin asignar"}</td><td>{a.login_administrador || "Sin cuenta"}</td><td>{a.estado_suscripcion === "NO_IMPLEMENTADO" ? "Pendiente de implementar" : a.estado_suscripcion}</td><td>{a.origen}</td><td>{a.estado}</td><td>{a.id}</td><td>{a.documentos}</td><td>{a.expedientes}</td><td>{a.proveedores}</td><td>{a.receptores}</td><td>{a.responsables}</td><td>{a.administradores}</td>
+            <td>{a.nombre}</td><td>{a.codigo || "Legado"}</td><td>{a.url_ingreso ? <>
+              <a href={a.url_ingreso} target="_blank" rel="noopener noreferrer">{a.url_ingreso}</a>
+              <small className="bloque tenue">{a.subdominio ? "Disponibilidad por verificar" : "Acceso compartido"}</small>
+            </> : a.subdominio ? `${a.subdominio} · Dominio base sin configurar` : "Sin asignar"}</td><td>{a.login_administrador || "Sin cuenta"}</td><td>{a.estado_suscripcion === "NO_IMPLEMENTADO" ? "Pendiente de implementar" : a.estado_suscripcion}</td><td>{a.origen}</td><td>{a.estado}</td><td>{a.id}</td><td>{a.documentos}</td><td>{a.expedientes}</td><td>{a.proveedores}</td><td>{a.receptores}</td><td>{a.responsables}</td><td>{a.administradores}</td>
             <td>{a.gerentes}</td><td>{a.secretarias}</td><td>{a.usuarios}</td>
             <td>{a.gestores}</td><td>{a.cuentas_activas}</td>
           </tr>
