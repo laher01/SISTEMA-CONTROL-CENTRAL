@@ -3,6 +3,7 @@ import { enviarJson, obtener } from "../api";
 
 type Config = {
   token_configurado: boolean;
+  modo: "GLOBAL" | "TENANT";
   endpoints: Record<string, string>;
   permitidos: Record<string, string[]>;
 };
@@ -10,9 +11,10 @@ const campos = [
   ["coactiva", "Deuda coactiva"], ["ssco", "SSCO"],
   ["domicilio", "Domicilio fiscal"], ["sunat", "Ficha RUC SUNAT"],
 ] as const;
-const ruta = "/api/v1/empresas/consultas/configuracion";
+const rutaBase = "/api/v1/empresas/consultas/configuracion";
 
-export default function ConfiguracionApiEmpresas() {
+export default function ConfiguracionApiEmpresas({ global = false }: { global?: boolean }) {
+  const ruta = global ? `${rutaBase}-global` : rutaBase;
   const ventana = useRef<HTMLDialogElement>(null);
   const [config, setConfig] = useState<Config>();
   const [token, setToken] = useState("");
@@ -37,7 +39,7 @@ export default function ConfiguracionApiEmpresas() {
   };
 
   const guardar = async () => {
-    if (!config || ocupado) return;
+    if (!config || ocupado || (!global && config.modo === "GLOBAL")) return;
     setError("");
     setGuardado(false);
     setOcupado(true);
@@ -61,8 +63,11 @@ export default function ConfiguracionApiEmpresas() {
       <h3>Configuración de APIPERU</h3>
       {error && <p role="alert">{error}</p>}
       {guardado && <p role="status">Configuración guardada.</p>}
+      {config?.modo === "GLOBAL" && !global && <p>
+        Gestión global por SUPERADMIN. Credencial {config.token_configurado ? "disponible" : "pendiente"}.
+      </p>}
       {config && <form onSubmit={ev => { ev.preventDefault(); void guardar(); }}>
-        <fieldset disabled={ocupado}>
+        <fieldset disabled={ocupado || (!global && config.modo === "GLOBAL")}>
           <legend>Credencial y endpoints</legend>
           <label>API token
             <input type="password" autoComplete="new-password" maxLength={512}

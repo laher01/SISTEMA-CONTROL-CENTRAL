@@ -58,6 +58,8 @@ def get_contexto_operativo(
     if contexto.rol == "SUPERADMIN" and not (
         request.url.path == "/api/v1/configuracion/administraciones"
         or request.url.path.startswith("/api/v1/configuracion/administraciones/")
+        or request.url.path == "/api/v1/empresas/consultas/configuracion-global"
+        or request.url.path.startswith("/api/v1/empresas/consultas/configuracion-global/")
     ):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,

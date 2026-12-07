@@ -3,12 +3,12 @@
 import re
 
 import httpx
-from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.enums import TipoDocumento
-from app.models import ConfiguracionConsultasEmpresa, Documento, Expediente
+from app.models import Documento, Expediente
+from app.services import configuracion_apiperu as api_peru
 
 URL_CPE = "https://api.apiperu.dev/cpe"
 
@@ -41,17 +41,8 @@ def consultar_factura(session: Session, settings: Settings, expediente: Expedien
         return None
     expediente.cpe_estado = "PENDIENTE"
     expediente.cpe_identidad = identidad
-    config = session.get(ConfiguracionConsultasEmpresa, expediente.tenant_id)
-    token = (settings.consulta_coactiva_token or "").strip().strip("'\"").strip()
-    if config is not None and config.token_cifrado:
-        try:
-            token = (
-                Fernet(settings.consultas_empresas_encryption_key or "")
-                .decrypt(config.token_cifrado.encode())
-                .decode()
-            )
-        except (ValueError, InvalidToken):
-            return "La credencial de APIPERU no se pudo leer."
+    config, gestion = api_peru.efectiva(session, settings, expediente.tenant_id)
+    token = api_peru.token_efectivo(config, settings, gestion)
     if not token:
         return "Configura la credencial de APIPERU antes de continuar."
     try:

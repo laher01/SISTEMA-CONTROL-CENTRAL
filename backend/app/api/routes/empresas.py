@@ -4,7 +4,7 @@ from decimal import InvalidOperation
 from typing import Literal
 
 import httpx
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy import exists, or_, select, update
@@ -44,6 +44,7 @@ from app.schemas import (
     EmpresaUsuarioOut,
 )
 from app.services import auditoria, consultas_empresas
+from app.services import configuracion_apiperu as api_peru
 from app.services.ambito_gerencia import alcance_expedientes_gerente
 from app.services.expedientes import expediente_tiene_documentos_activos, recalcular_expedientes
 
@@ -204,24 +205,21 @@ class ConfigConsultasIn(BaseModel):
     endpoints: dict[str, str]
 
 
-def _normalizar_valor_apiperu(valor: str) -> str:
-    valor = valor.strip()
-    if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in ("'", '"'):
-        return valor[1:-1].strip()
-    return valor
-
-
 def _admin_consultas(rol: str) -> None:
     if rol != "ADMINISTRADOR":
         raise HTTPException(403, "Solo Administración puede configurar APIPERU")
 
 
 def _estado_config_consultas(
-    config: ConfiguracionConsultasEmpresa | None, token_servidor: str | None
+    config: ConfiguracionConsultasEmpresa | None, settings: SettingsDep, gestion: str
 ) -> dict[str, object]:
     return {
-        "token_configurado": bool((config and config.token_cifrado) or token_servidor),
-        "endpoints": config.endpoints if config else consultas_empresas.ENDPOINTS,
+        "token_configurado": bool(api_peru.token_efectivo(config, settings, gestion)),
+        "modo": gestion,
+        "endpoints": {
+            tipo: config.endpoints.get(tipo, url) if config else url
+            for tipo, url in consultas_empresas.ENDPOINTS.items()
+        },
         "permitidos": consultas_empresas.PERMITIDOS,
     }
 
@@ -234,8 +232,8 @@ def configuracion_consultas(
     settings: SettingsDep,
 ) -> dict[str, object]:
     _admin_consultas(auth.rol)
-    config = session.get(ConfiguracionConsultasEmpresa, tenant_id)
-    return _estado_config_consultas(config, settings.consulta_coactiva_token)
+    config, gestion = api_peru.efectiva(session, settings, tenant_id)
+    return _estado_config_consultas(config, settings, gestion)
 
 
 @router.patch("/consultas/configuracion")
@@ -247,14 +245,29 @@ def actualizar_configuracion_consultas(
     settings: SettingsDep,
 ) -> dict[str, object]:
     _admin_consultas(auth.rol)
-    endpoints = {tipo: _normalizar_valor_apiperu(url) for tipo, url in datos.endpoints.items()}
+    session.scalar(select(Tenant.id).where(Tenant.id == tenant_id).with_for_update())
+    local = session.get(ConfiguracionConsultasEmpresa, tenant_id)
+    if api_peru.modo(local, api_peru.plataforma(session)) == "GLOBAL":
+        raise HTTPException(403, "APIPERU se gestiona desde SUPERADMIN")
+    return guardar_configuracion_apiperu(datos, auth, session, tenant_id, settings, "TENANT")
+
+
+def guardar_configuracion_apiperu(
+    datos: ConfigConsultasIn,
+    auth: OperativeAuthDep,
+    session: SessionDep,
+    tenant_id: TenantDep,
+    settings: SettingsDep,
+    gestion: Literal["GLOBAL", "TENANT"],
+) -> dict[str, object]:
+    endpoints = {tipo: api_peru.normalizar(url) for tipo, url in datos.endpoints.items()}
     if endpoints.keys() != consultas_empresas.PERMITIDOS.keys() or any(
         url not in consultas_empresas.PERMITIDOS[tipo] for tipo, url in endpoints.items()
     ):
         raise HTTPException(422, "Seleccione únicamente endpoints autorizados de APIPERU")
     cifrado = None
     if datos.api_token is not None:
-        token = _normalizar_valor_apiperu(datos.api_token.get_secret_value())
+        token = api_peru.normalizar(datos.api_token.get_secret_value())
         if (
             not 8 <= len(token) <= 512
             or not token.isascii()
@@ -273,9 +286,16 @@ def actualizar_configuracion_consultas(
     session.scalar(select(Tenant.id).where(Tenant.id == tenant_id).with_for_update())
     config = session.get(ConfiguracionConsultasEmpresa, tenant_id)
     if config is None:
-        config = ConfiguracionConsultasEmpresa(tenant_id=tenant_id)
+        heredada = (
+            api_peru.configuracion_global(session, settings, tenant_id)
+            if gestion == "GLOBAL"
+            else None
+        )
+        config = ConfiguracionConsultasEmpresa(
+            tenant_id=tenant_id, token_cifrado=heredada.token_cifrado if heredada else None
+        )
         session.add(config)
-    config.endpoints = endpoints
+    config.endpoints = {**endpoints, api_peru.MODO: gestion}
     if cifrado is not None:
         config.token_cifrado = cifrado
     auditoria.registrar(
@@ -287,7 +307,81 @@ def actualizar_configuracion_consultas(
         {"actor": auth.codigo, "token_reemplazado": cifrado is not None},
     )
     session.commit()
-    return _estado_config_consultas(config, settings.consulta_coactiva_token)
+    return _estado_config_consultas(config, settings, gestion)
+
+
+def _plataforma_apiperu(auth: OperativeAuthDep, session: SessionDep) -> uuid.UUID:
+    if auth.rol != RolMiembro.SUPERADMIN:
+        raise HTTPException(403, "Exclusivo de SUPERADMIN")
+    global_id = api_peru.plataforma(session)
+    if global_id is None or auth.tenant_id != global_id:
+        raise HTTPException(403, "Acceso reservado a la plataforma")
+    return global_id
+
+
+@router.get("/consultas/configuracion-global")
+def leer_apiperu_global(
+    auth: OperativeAuthDep, session: SessionDep, settings: SettingsDep
+) -> dict[str, object]:
+    global_id = _plataforma_apiperu(auth, session)
+    config = api_peru.configuracion_global(session, settings, global_id)
+    return _estado_config_consultas(config, settings, "GLOBAL")
+
+
+@router.patch("/consultas/configuracion-global")
+def guardar_apiperu_global(
+    datos: ConfigConsultasIn, auth: OperativeAuthDep, session: SessionDep, settings: SettingsDep
+) -> dict[str, object]:
+    global_id = _plataforma_apiperu(auth, session)
+    session.scalar(select(Tenant.id).where(Tenant.id == global_id).with_for_update())
+    return guardar_configuracion_apiperu(datos, auth, session, global_id, settings, "GLOBAL")
+
+
+class ModoApiperuIn(BaseModel):
+    modo: Literal["GLOBAL", "TENANT"]
+
+
+@router.patch("/consultas/configuracion-global/{tenant_id}/modo")
+def guardar_modo_apiperu(
+    tenant_id: uuid.UUID,
+    datos: ModoApiperuIn,
+    auth: OperativeAuthDep,
+    session: SessionDep,
+    settings: SettingsDep,
+) -> dict[str, str]:
+    global_id = _plataforma_apiperu(auth, session)
+    if tenant_id == global_id:
+        raise HTTPException(422, "La plataforma administra la configuración global")
+    if session.scalar(select(Tenant.id).where(Tenant.id == tenant_id).with_for_update()) is None:
+        raise HTTPException(404, "Administración no encontrada")
+    session.scalar(select(Tenant.id).where(Tenant.id == global_id).with_for_update())
+    if session.get(ConfiguracionConsultasEmpresa, global_id) is None:
+        heredada = api_peru.configuracion_global(session, settings, global_id)
+        if heredada is not None:
+            session.add(
+                ConfiguracionConsultasEmpresa(
+                    tenant_id=global_id,
+                    token_cifrado=heredada.token_cifrado,
+                    endpoints={**heredada.endpoints, api_peru.MODO: "GLOBAL"},
+                )
+            )
+    config = session.get(ConfiguracionConsultasEmpresa, tenant_id)
+    if config is None:
+        config = ConfiguracionConsultasEmpresa(
+            tenant_id=tenant_id, endpoints=dict(consultas_empresas.ENDPOINTS)
+        )
+        session.add(config)
+    config.endpoints = {**config.endpoints, api_peru.MODO: datos.modo}
+    auditoria.registrar(
+        session,
+        tenant_id,
+        "MODO_APIPERU_ACTUALIZADO",
+        "configuracion_consultas_empresa",
+        tenant_id,
+        {"actor": auth.codigo, "modo": datos.modo},
+    )
+    session.commit()
+    return {"modo": datos.modo}
 
 
 @router.post("/{empresa_id}/actualizar-fecha-inscripcion")
@@ -362,20 +456,11 @@ def consultar_empresa(
         raise HTTPException(403, "Rol sin acceso a consultas de empresas")
     if len(ruc) != 11 or not ruc.isascii() or not ruc.isdigit():
         raise HTTPException(422, "El RUC debe tener 11 dígitos")
-    config = session.get(ConfiguracionConsultasEmpresa, tenant_id)
-    token = _normalizar_valor_apiperu(settings.consulta_coactiva_token or "")
+    config, gestion = api_peru.efectiva(session, settings, tenant_id)
+    token = api_peru.token_efectivo(config, settings, gestion)
     endpoint = config.endpoints.get(tipo) if config else None
     if endpoint not in consultas_empresas.PERMITIDOS[tipo]:
         endpoint = consultas_empresas.ENDPOINTS[tipo]
-    if config and config.token_cifrado:
-        try:
-            token = (
-                Fernet(settings.consultas_empresas_encryption_key or "")
-                .decrypt(config.token_cifrado.encode())
-                .decode()
-            )
-        except (ValueError, InvalidToken):
-            token = ""
     if tipo != "ssco" and not token:
         raise HTTPException(
             503, "Credencial de APIPERU no disponible. Revisa la configuración de Administración."
