@@ -2,20 +2,28 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 
-from app.models import CuentaAcceso, Miembro, Tenant
+from app.core.config import Settings
+from app.models import CuentaAcceso, Miembro, SesionAcceso, Tenant
 from tests.conftest import AuthPrueba
 
 
 def test_alta_administrador_desde_superadmin(
-    client: TestClient, auth_prueba: AuthPrueba, session: Session, engine: Engine
+    client: TestClient,
+    auth_prueba: AuthPrueba,
+    session: Session,
+    engine: Engine,
+    settings: Settings,
 ) -> None:
     if engine.dialect.name == "postgresql":
         with engine.begin() as conexion:
             conexion.execute(text("CREATE SEQUENCE IF NOT EXISTS secuencia_administraciones"))
+    settings.tenant_domain = "nexomarnegocioseirl.online"
+    settings.tenant_default_url = "https://app.nexomarnegocioseirl.online/ingresar"
     datos = {
         "nombre_administrador": "Luis Arevalo Herrera",
         "nombre_espacio": "Administración Luis Arévalo Herrera",
         "origen": "SUPERADMIN",
+        "subdominio": "arevalo",
     }
     assert client.post("/api/v1/configuracion/administraciones", json=datos).status_code == 403
     auth_prueba.como_superadmin()
@@ -51,7 +59,13 @@ def test_alta_administrador_desde_superadmin(
         str(auth_prueba.contexto.tenant_id),
         str(tenant.id),
     }
-    assert next(item for item in tenants if item["id"] == str(tenant.id))["documentos"] == 0
+    por_id = {item["id"]: item for item in tenants}
+    assert por_id[str(tenant.id)]["documentos"] == 0
+    assert (
+        por_id[str(tenant.id)]["url_ingreso"]
+        == "https://arevalo.nexomarnegocioseirl.online/ingresar"
+    )
+    assert por_id[str(auth_prueba.contexto.tenant_id)]["url_ingreso"] == settings.tenant_default_url
 
     # Comprobar inicio de sesión real: el ADMIN01 nuevo pertenece a su tenant.
     login_nuevo = client.post(
@@ -79,3 +93,36 @@ def test_alta_administrador_desde_superadmin(
     assert login_cruzado.status_code == 401, login_cruzado.text
 
     assert client.post("/api/v1/configuracion/administraciones", json=datos).status_code == 409
+
+    ruta_estado = f"/api/v1/configuracion/administraciones/{tenant.id}/estado"
+    auth_prueba.como_admin()
+    assert client.patch(ruta_estado, json={"estado": "SUSPENDIDO"}).status_code == 403
+    auth_prueba.como_superadmin()
+    plataforma = auth_prueba.contexto.tenant_id
+    assert (
+        client.patch(
+            f"/api/v1/configuracion/administraciones/{plataforma}/estado",
+            json={"estado": "SUSPENDIDO"},
+        ).status_code
+        == 409
+    )
+    assert client.patch(ruta_estado, json={"estado": "SUSPENDIDO"}).json() == {
+        "estado": "SUSPENDIDO"
+    }
+    session.expire_all()
+    assert (
+        session.scalar(
+            select(SesionAcceso).where(
+                SesionAcceso.cuenta_id == cuenta_nueva.id, SesionAcceso.revocada_at.is_(None)
+            )
+        )
+        is None
+    )
+    credenciales = {
+        "espacio": cuerpo["codigo"],
+        "login": cuerpo["login"],
+        "clave": cuerpo["clave_temporal"],
+    }
+    assert client.post("/api/v1/auth/login", json=credenciales).status_code == 401
+    assert client.patch(ruta_estado, json={"estado": "ACTIVO"}).json() == {"estado": "ACTIVO"}
+    assert client.post("/api/v1/auth/login", json=credenciales).status_code == 200

@@ -3,17 +3,28 @@
 import hmac
 import re
 import uuid
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import OperativeAuthDep, SessionDep, SettingsDep
 from app.enums import RolMiembro
-from app.models import CuentaAcceso, Documento, Empresa, Expediente, Gestor, Miembro, Tenant
+from app.models import (
+    CuentaAcceso,
+    Documento,
+    Empresa,
+    Expediente,
+    Gestor,
+    Miembro,
+    SesionAcceso,
+    Tenant,
+)
 from app.security import crear_o_restablecer_cuenta
+from app.services import auditoria
 from app.services.expedientes import expediente_tiene_documentos_activos
 from app.tenant_host import validar_subdominio
 
@@ -32,6 +43,7 @@ router = APIRouter(prefix="/configuracion/administraciones", tags=["configuracio
 def listar_administraciones(
     session: SessionDep,
     auth: OperativeAuthDep,
+    settings: SettingsDep,
 ) -> list[dict[str, str | int]]:
     """Inventario de tenants, sin conceder acceso operativo cruzado."""
     if auth.rol != RolMiembro.SUPERADMIN:
@@ -95,12 +107,20 @@ def listar_administraciones(
             .group_by(Miembro.tenant_id)
         )
     }
+    dominio = settings.tenant_domain.strip().lower().rstrip(".")
     return [
         {
             "id": str(tenant.id),
             "nombre": tenant.nombre,
             "codigo": tenant.codigo or "",
             "subdominio": tenant.subdominio or "",
+            "url_ingreso": (
+                f"https://{tenant.subdominio}.{dominio}/ingresar"
+                if tenant.subdominio and dominio
+                else settings.tenant_default_url
+                if tenant.nombre == settings.tenant_default and not tenant.subdominio
+                else ""
+            ),
             "login_administrador": accesos.get(tenant.id, ""),
             "origen": tenant.origen_alta,
             "estado": tenant.estado,
@@ -219,6 +239,45 @@ def inspeccionar_tenant(
         ],
         "contadores": contadores,
     }
+
+
+class EstadoAdministracionIn(BaseModel):
+    estado: Literal["ACTIVO", "SUSPENDIDO"]
+
+
+@router.patch("/{tenant_id}/estado")
+def cambiar_estado_administracion(
+    tenant_id: uuid.UUID,
+    datos: EstadoAdministracionIn,
+    session: SessionDep,
+    auth: OperativeAuthDep,
+) -> dict[str, str]:
+    if auth.rol != RolMiembro.SUPERADMIN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Exclusivo de SUPERADMIN")
+    tenant = session.scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
+    if tenant is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Administración no encontrada")
+    if tenant.id == auth.tenant_id or (tenant.codigo or "").upper() == "PLATFORM":
+        raise HTTPException(status.HTTP_409_CONFLICT, "La plataforma está protegida")
+    anterior = tenant.estado
+    if anterior != datos.estado:
+        tenant.estado = datos.estado
+        if datos.estado == "SUSPENDIDO":
+            session.execute(
+                update(SesionAcceso)
+                .where(SesionAcceso.tenant_id == tenant.id, SesionAcceso.revocada_at.is_(None))
+                .values(revocada_at=datetime.now(UTC))
+            )
+        auditoria.registrar(
+            session,
+            tenant.id,
+            "TENANT_ESTADO_CAMBIADO",
+            "tenant",
+            tenant.id,
+            {"actor_cuenta_id": str(auth.cuenta_id), "anterior": anterior, "estado": datos.estado},
+        )
+        session.commit()
+    return {"estado": datos.estado}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

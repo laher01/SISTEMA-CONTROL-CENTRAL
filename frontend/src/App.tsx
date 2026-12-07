@@ -218,7 +218,7 @@ export default function App() {
     if (cargando) return <main className="contenido"><p>Cargando sesión…</p></main>;
     if (!sesion || error) return <Login alIngresar={alIngresar} />;
     if (sesion.cambio_clave_obligatorio) return <CambiarClave sesion={sesion} alCambiar={recargar} />;
-    return <Navigate to="/" replace />;
+    return <Navigate to={sesion.rol === "SUPERADMIN" ? "/configuracion" : "/"} replace />;
   }
   if (cargando) return <main className="contenido"><p>Cargando sesión…</p></main>;
   if (!sesion || error) {
