@@ -16,23 +16,23 @@ def _request(host: str) -> Request:
 
 
 def test_subdominios_unicos_y_sesion_aislada(session: Session) -> None:
-    admin_a = Tenant(nombre="Empresa A", codigo="AAA-001-AD", subdominio="empresa-a")
-    admin_b = Tenant(nombre="Empresa B", codigo="BBB-002-AD", subdominio="empresa-b")
+    admin_a = Tenant(nombre="Empresa A", codigo="AAA-001-AD", subdominio="labertec")
+    admin_b = Tenant(nombre="Empresa B", codigo="BBB-002-AD", subdominio="arevalo")
     session.add_all([admin_a, admin_b])
     session.commit()
-    config = Settings(tenant_domain="factcentral.online")
-    assert tenant_de_host(_request("empresa-a.factcentral.online"), session, config) == admin_a
-    assert tenant_de_host(_request("empresa-b.factcentral.online"), session, config) == admin_b
+    config = Settings(tenant_domain="nexomarnegocioseirl.online")
+    assert tenant_de_host(_request("labertec.nexomarnegocioseirl.online"), session, config) == admin_a
+    assert tenant_de_host(_request("arevalo.nexomarnegocioseirl.online"), session, config) == admin_b
     assert tenant_de_host(_request("app.nexomarnegocioseirl.online"), session, config) is None
-    validar_sesion_host(_request("empresa-a.factcentral.online"), session, config, admin_a.id)
+    validar_sesion_host(_request("labertec.nexomarnegocioseirl.online"), session, config, admin_a.id)
     with pytest.raises(HTTPException) as error:
-        validar_sesion_host(_request("empresa-b.factcentral.online"), session, config, admin_a.id)
+        validar_sesion_host(_request("arevalo.nexomarnegocioseirl.online"), session, config, admin_a.id)
     assert error.value.status_code == 403
     with pytest.raises(HTTPException) as desconocido:
-        tenant_de_host(_request("desconocida.factcentral.online"), session, config)
+        tenant_de_host(_request("desconocida.nexomarnegocioseirl.online"), session, config)
     assert desconocido.value.status_code == 404
     with pytest.raises(HTTPException):
-        tenant_de_host(_request("otros.empresa-a.factcentral.online"), session, config)
+        tenant_de_host(_request("otros.labertec.nexomarnegocioseirl.online"), session, config)
 
 
 def test_validacion_de_subdominio() -> None:

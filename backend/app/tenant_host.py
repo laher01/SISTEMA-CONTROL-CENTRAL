@@ -32,6 +32,9 @@ def tenant_de_host(request: Request, session: Session, settings: Settings) -> Te
     if not raiz or not host.endswith("." + raiz):
         return None
     subdominio = host[: -len(raiz) - 1]
+    # El acceso compartido conserva la selección de espacio por código.
+    if subdominio == "app":
+        return None
     if "." in subdominio:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Administración no encontrada")
     tenant = session.scalar(select(Tenant).where(Tenant.subdominio == subdominio))
