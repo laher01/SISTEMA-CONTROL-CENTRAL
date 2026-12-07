@@ -214,9 +214,13 @@ export default function App() {
   if (window.location.pathname === "/bienvenida") return <LandingPublica />;
   // /ingresar es una ruta de autenticación, nunca una landing pública.
   // Priorizarla explícitamente para evitar regresiones en cambios de portada.
+  const host = window.location.hostname;
+  const esPortadaNexomar = host === "nexomarnegocioseirl.online" || host === "www.nexomarnegocioseirl.online";
   if (window.location.pathname.replace(/\/+$/, "") === "/ingresar") {
     if (cargando) return <main className="contenido"><p>Cargando sesión…</p></main>;
-    if (!sesion || error) return <Login alIngresar={alIngresar} />;
+    if (!sesion || error || (esPortadaNexomar && sesion.rol !== "SUPERADMIN")) {
+      return <Login alIngresar={alIngresar} plataforma={esPortadaNexomar} />;
+    }
     if (sesion.cambio_clave_obligatorio) return <CambiarClave sesion={sesion} alCambiar={recargar} />;
     return <Navigate to={sesion.rol === "SUPERADMIN" ? "/configuracion" : "/"} replace />;
   }

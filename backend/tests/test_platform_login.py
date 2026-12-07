@@ -57,6 +57,23 @@ def test_login_superadmin_solo_platform_y_admin_tenant(client, session, settings
     assert super_login.status_code == 200, super_login.text
     assert super_login.json()["rol"] == "SUPERADMIN"
 
+    exclusivo = client.post(
+        "/api/v1/auth/login",
+        json={"plataforma": True, "login": "SUPADMIN01", "clave": password},
+    )
+    assert exclusivo.status_code == 200
+    assert exclusivo.json()["rol"] == "SUPERADMIN"
+    cuenta_empresa = client.post(
+        "/api/v1/auth/login",
+        json={
+            "plataforma": True,
+            "espacio": "NEX-TEST",
+            "login": "ADMIN01",
+            "clave": password,
+        },
+    )
+    assert cuenta_empresa.status_code == 401
+
     incorrecto = client.post(
         "/api/v1/auth/login",
         json={"espacio": "NEX-TEST", "login": "SUPADMIN01", "clave": password},

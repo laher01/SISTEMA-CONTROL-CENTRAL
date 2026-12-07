@@ -1280,3 +1280,46 @@ button.desbloquear-cuenta {
   border-color: #a16207;
   color: #1c1917;
 }
+
+.login-plataforma {
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 5vw, 5rem);
+  padding: clamp(1rem, 3vw, 3rem);
+  background: #eef5f6;
+  color: #143041;
+}
+
+.login-marca {
+  align-self: stretch;
+  display: grid;
+  place-content: center;
+  padding: 2rem;
+  border-radius: 1.4rem;
+  background: linear-gradient(150deg, #113447, #006471);
+  color: #fff;
+}
+
+.login-marca a {
+  color: inherit;
+  font-size: clamp(1.35rem, 4vw, 3rem);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.login-plataforma .login-tarjeta {
+  border-radius: 1.15rem;
+}
+
+.login-plataforma form + a {
+  display: inline-block;
+  margin-top: 1rem;
+  color: #005966;
+}
+
+@media (max-width: 680px) {
+  .login-plataforma {
+    grid-template-columns: 1fr;
+    align-content: center;
+  }
+  .login-marca { display: none; }
+}
