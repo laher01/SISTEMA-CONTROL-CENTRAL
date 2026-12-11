@@ -1,6 +1,6 @@
 import { TablaProduccion, TarjetasResumenPedidos, usePeriodoPedidos, useProduccionPedidos } from "./ProduccionPedidos";
 import ConsolidadoGerencia from "./ConsolidadoGerencia";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { conParametros, eliminar, enviarJson, useDatos } from "../api";
 import { formatearFecha, formatearMonto } from "../formato";
@@ -342,7 +342,7 @@ function PedidosGerencia({
   const [observacion, setObservacion] = useState("");
   const [seleccionado, setSeleccionado] = useState("");
 
-  const pedidoSeleccionado = pedidos.find((p) => p.id === seleccionado) ?? pedidos[0];
+  const pedidoSeleccionado = pedidos.find((p) => p.id === seleccionado);
 
   const crear = async (e: FormEvent) => {
     e.preventDefault();
@@ -461,7 +461,7 @@ function PedidosGerencia({
                 <td>{p.estado}</td>
                 <td>
                   <button onClick={() => setSeleccionado(p.id)}>Detalle</button>{" "}
-                  {p.estado !== "CANCELADO" && <button type="button" onClick={async () => {
+                  {p.estado !== "CANCELADO" && <button type="button" disabled={Number(p.monto_ejecutado) !== 0 || p.asignaciones.length > 0} onClick={async () => {
                     const motivo = window.prompt("Motivo de anulación (mínimo 10 caracteres). No se permite anular pedidos ejecutados o con asignaciones.");
                     if (!motivo || motivo.trim().length < 10) return;
                     try {
@@ -472,7 +472,7 @@ function PedidosGerencia({
                       alMensaje(error instanceof Error ? error.message : String(error));
                     }
                   }}>Anular</button>}{" "}
-                  <button type="button" onClick={async () => {
+                  <button type="button" disabled={Number(p.monto_ejecutado) !== 0 || p.asignaciones.length > 0} onClick={async () => {
                     if (!window.confirm(
                       "¿Eliminar este pedido? Solo se permite si no tiene asignaciones ni ejecución. La acción quedará auditada."
                     )) return;
@@ -486,13 +486,19 @@ function PedidosGerencia({
                     }
                   }}>Eliminar</button>{" "}
                   <button
+                    type="button"
+                    disabled={p.estado === "CANCELADO" || Number(p.monto_ejecutado) !== 0}
                     onClick={async () => {
-                      await enviarJson<PedidoGerencia>(
-                        "/api/v1/pagos/pedidos/" + p.id,
-                        "PATCH",
-                        { estado: p.estado === "ACTIVO" ? "CERRADO" : "ACTIVO" },
-                      );
-                      alCambiar();
+                      try {
+                        await enviarJson<PedidoGerencia>(
+                          "/api/v1/pagos/pedidos/" + p.id,
+                          "PATCH",
+                          { estado: p.estado === "ACTIVO" ? "CERRADO" : "ACTIVO" },
+                        );
+                        alCambiar();
+                      } catch (error) {
+                        alMensaje(error instanceof Error ? error.message : String(error));
+                      }
                     }}
                   >
                     {p.estado === "ACTIVO" ? "Cerrar" : "Reabrir"}
@@ -504,9 +510,11 @@ function PedidosGerencia({
         </table>
       </div>
 
-      {pedidoSeleccionado && !pedidoSeleccionado.responsable_id && (
+      {pedidoSeleccionado && (
         <DetallePedido
+          key={pedidoSeleccionado.id}
           pedido={pedidoSeleccionado}
+          cerrar={() => setSeleccionado("")}
           usuarios={usuarios}
           gestores={gestores}
           proveedores={proveedores}
@@ -520,6 +528,7 @@ function PedidosGerencia({
 
 function DetallePedido({
   pedido,
+  cerrar,
   usuarios,
   gestores,
   proveedores,
@@ -527,6 +536,7 @@ function DetallePedido({
   alMensaje,
 }: {
   pedido: PedidoGerencia;
+  cerrar: () => void;
   usuarios: FiltroOpcion[];
   gestores: FiltroOpcion[];
   proveedores: FiltroOpcion[];
@@ -537,6 +547,43 @@ function DetallePedido({
   const [gestorId, setGestorId] = useState("");
   const [proveedorId, setProveedorId] = useState("");
   const [monto, setMonto] = useState("");
+
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const [aumento, setAumento] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [errorAumento, setErrorAumento] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const puedeDistribuir = !pedido.responsable_id && pedido.estado === "ACTIVO" && Number(pedido.monto_ejecutado) === 0;
+
+  useEffect(() => {
+    const ventana = dialogo.current;
+    if (ventana && !ventana.open) ventana.showModal();
+  }, []);
+
+  const aumentar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (guardando || !/^\d+(?:\.\d{1,2})?$/.test(aumento) || Number(aumento) <= 0 || !motivo.trim()) return;
+    const centimos = (valor: string) => Math.round(Number(valor) * 100);
+    const total = (centimos(pedido.monto_solicitado) + centimos(aumento)) / 100;
+    setGuardando(true);
+    setErrorAumento("");
+    try {
+      await enviarJson(`/api/v1/pagos/pedidos/${pedido.id}`, "PATCH", {
+        monto_solicitado: total.toFixed(2),
+        monto_anterior_aumento: pedido.monto_solicitado,
+        motivo_aumento: motivo.trim(),
+      });
+      setAumento("");
+      setMotivo("");
+      alMensaje("Monto del pedido actualizado.");
+      alCambiar();
+      cerrar();
+    } catch (error) {
+      setErrorAumento(error instanceof Error ? error.message : String(error));
+    } finally {
+      setGuardando(false);
+    }
+  };
 
   const gestoresUsuario = gestores.filter((g) => !usuarioId || g.usuario_id === usuarioId);
 
@@ -558,9 +605,23 @@ function DetallePedido({
   };
 
   return (
-    <section>
-      <h3>Distribución · {pedido.cliente_razon_social}</h3>
-      <form onSubmit={asignar} className="formulario-linea">
+    <dialog ref={dialogo} onClose={cerrar} aria-label="Detalle del pedido" className="ficha-ruc">
+      <h3>Detalle · {pedido.cliente_razon_social}</h3>
+      <dl className="ficha-ruc__datos">
+        <div><dt>Solicitado</dt><dd>{formatearMonto(pedido.moneda, pedido.monto_solicitado)}</dd></div>
+        <div><dt>Asignado</dt><dd>{formatearMonto(pedido.moneda, pedido.monto_asignado)}</dd></div>
+        <div><dt>Ejecutado</dt><dd>{formatearMonto(pedido.moneda, pedido.monto_ejecutado)}</dd></div>
+        <div><dt>Saldo pendiente</dt><dd>{formatearMonto(pedido.moneda, pedido.saldo_pendiente)}</dd></div>
+      </dl>
+      {pedido.estado !== "CANCELADO" && <form onSubmit={aumentar} className="formulario-linea">
+        <label>Importe adicional <input type="number" min="0.01" step="0.01" required
+          value={aumento} onChange={e => setAumento(e.target.value)} /></label>
+        <label>Motivo <input required maxLength={500} value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
+        <button type="submit" disabled={guardando}>Aumentar monto</button>
+        {errorAumento && <p role="alert">{errorAumento}</p>}
+      </form>}
+      <h4>Distribución</h4>
+      {puedeDistribuir && <form onSubmit={asignar} className="formulario-linea">
         <select
           value={usuarioId}
           onChange={(e) => {
@@ -596,7 +657,7 @@ function DetallePedido({
           required
         />
         <button type="submit">Asignar / actualizar</button>
-      </form>
+      </form>}
 
       <table>
         <thead>
@@ -624,7 +685,7 @@ function DetallePedido({
               <td className="num">{formatearMonto(pedido.moneda, a.ejecutado)}</td>
               <td className="num">{formatearMonto(pedido.moneda, a.saldo)}</td>
               <td>
-                <button
+                {puedeDistribuir && <button
                   onClick={async () => {
                     await eliminar(
                       `/api/v1/pagos/pedidos/${pedido.id}/asignaciones/${a.id}`,
@@ -633,13 +694,14 @@ function DetallePedido({
                   }}
                 >
                   Quitar
-                </button>
+                </button>}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-    </section>
+      <button type="button" onClick={() => dialogo.current?.close()}>Volver</button>
+    </dialog>
   );
 }
 
