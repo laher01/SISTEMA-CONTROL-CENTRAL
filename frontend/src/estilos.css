@@ -1323,3 +1323,63 @@ button.desbloquear-cuenta {
   }
   .login-marca { display: none; }
 }
+
+
+/* Modernización visual compartida: conserva geometría, estados y preferencias. */
+:root {
+  --fc-radio-control: 8px;
+  --fc-radio-panel: 12px;
+  --fc-sombra-panel: 0 2px 8px rgb(30 55 80 / 7%);
+}
+:root:not([data-fc-tema="oscuro"]):not([data-fc-tema="sistema"]) {
+  color: #253449;
+  background: #f1f5f9;
+  --borde: #dce4ed;
+}
+.menu {
+  background: #334e68;
+}
+.menu a:hover,
+.menu a.active {
+  background: rgb(255 255 255 / 16%);
+  border-radius: 8px;
+}
+.tarjeta,
+.ficha,
+.zona-carga,
+.visor-archivo,
+.panel-configuracion,
+.login-tarjeta {
+  border-radius: var(--fc-radio-panel);
+  box-shadow: var(--fc-sombra-panel);
+}
+select,
+input,
+textarea,
+button {
+  border-radius: var(--fc-radio-control);
+}
+:is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid #6488b8;
+  outline-offset: 2px;
+}
+.menu :is(button, a, select):focus-visible {
+  outline-color: #d9e8f5;
+}
+h2, h3 {
+  letter-spacing: -0.015em;
+}
+.cifra, .num {
+  font-variant-numeric: tabular-nums;
+}
+:root:not([data-fc-tema="oscuro"]):not([data-fc-tema="sistema"]) th {
+  background: #eaf0f6;
+}
+:root[data-fc-tema="oscuro"] {
+  --fc-sombra-panel: 0 2px 8px rgb(0 0 0 / 18%);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-fc-tema="sistema"] {
+    --fc-sombra-panel: 0 2px 8px rgb(0 0 0 / 18%);
+  }
+}
