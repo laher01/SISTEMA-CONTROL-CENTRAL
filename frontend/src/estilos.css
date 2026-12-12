@@ -1383,3 +1383,68 @@ h2, h3 {
     --fc-sombra-panel: 0 2px 8px rgb(0 0 0 / 18%);
   }
 }
+
+/* Presentación corporativa responsive: sin cambios de rutas, eventos ni permisos. */
+.login-contenedor {
+  min-height: 100dvh;
+  background: linear-gradient(145deg, #142e49 0%, #254e78 48%, #e7eff7 48.2%, #f1f5f9 100%);
+  padding: clamp(1rem, 4vw, 3rem);
+}
+.login-contenedor .login-tarjeta {
+  width: min(100%, 30rem);
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  border-radius: 18px;
+  background: #fff;
+  color: #253449;
+  box-shadow: 0 18px 55px rgb(20 46 73 / 18%);
+}
+.login-tarjeta h1 { margin: 0 0 .65rem; font-size: clamp(1.5rem, 3vw, 2rem); color: #142e49; }
+.login-tarjeta .tenue { line-height: 1.5; }
+.login-formulario { gap: 1rem; }
+.login-formulario label { font-weight: 600; font-size: .9rem; }
+.login-formulario input { min-width: 0; width: 100%; min-height: 46px; padding: .65rem .8rem; font-size: 1rem; }
+.login-formulario button[type="submit"] { min-height: 46px; font-weight: 650; }
+.login-tarjeta .enlace-boton { color: #254e78; margin-top: 1rem; }
+.login-plataforma .login-marca { background: linear-gradient(150deg, #142e49, #254e78); }
+.login-plataforma .login-tarjeta { justify-self: center; }
+.menu { background: #243e57; }
+.menu-ajustable nav a { border-radius: 8px; }
+.menu-ajustable nav a.active { background: #456783; }
+.menu-ajustable .menu-icono { font-size: 1.15rem; }
+.ruta-organizacion { background: #243e57; border-radius: 12px; }
+.tarjeta { min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 900px) {
+  .login-contenedor:not(.login-plataforma):has(.login-tarjeta h1) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .login-contenedor:not(.login-plataforma):has(.login-tarjeta h1)::before {
+    content: "FACT CENTRAL";
+    color: white; font-size: clamp(2rem, 5vw, 4rem); font-weight: 800; letter-spacing: -.03em;
+  }
+}
+@media (max-width: 760px) {
+  .login-contenedor { background: linear-gradient(180deg, #142e49 0%, #254e78 28%, #f1f5f9 28.2%); }
+  .login-plataforma { grid-template-columns: minmax(0, 1fr); align-content: center; }
+  .login-plataforma .login-marca { display: none; }
+  .menu-ajustable { padding: .65rem 0; }
+  .menu-ajustable nav a { min-height: 44px; }
+  .menu-ajustable.menu-cerrado nav a { flex: 0 0 48px; padding: .4rem; gap: 0; }
+  .menu-ajustable.menu-cerrado nav a .barra-texto { width: 0; overflow: hidden; }
+  .menu-ajustable.menu-abierto nav a { white-space: normal; }
+  .menu-ajustable.menu-cerrado :is(h1, .sesion-resumen) { display: none; }
+  .contenido { padding: .85rem; }
+  .columnas { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+  .tarjetas { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: .65rem; }
+  .tarjeta { padding: .8rem; }
+  .cifra { font-size: clamp(1.15rem, 5vw, 1.65rem); }
+  .filtros > :is(input, select, button), .filtros label { max-width: 100%; }
+  .tabla-responsive { max-width: 100%; overflow-x: auto; }
+  .tabla-responsive table { min-width: 640px; }
+  .visor-archivo { width: 100%; height: 85dvh; }
+}
+:root[data-fc-tema="oscuro"] .login-contenedor .login-tarjeta { background: #1e293b; color: #f1f5f9; }
+:root[data-fc-tema="oscuro"] .login-tarjeta h1 { color: #f1f5f9; }
+:root[data-fc-tema="oscuro"] .login-tarjeta :is(.tenue, .enlace-boton) { color: #bfdbfe; }
+@media (prefers-color-scheme: dark) {
+  :root[data-fc-tema="sistema"] .login-contenedor .login-tarjeta { background: #1e293b; color: #f1f5f9; }
+  :root[data-fc-tema="sistema"] .login-tarjeta h1 { color: #f1f5f9; }
+  :root[data-fc-tema="sistema"] .login-tarjeta :is(.tenue, .enlace-boton) { color: #bfdbfe; }
+}
