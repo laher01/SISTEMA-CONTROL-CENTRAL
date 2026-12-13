@@ -484,11 +484,12 @@ def test_cartera_clientes_suma_saldo_anterior_abonos_y_mes(
 def test_pedido_gerencia_controla_solicitado_ejecutado_y_distribucion(
     client: TestClient,
     auth_prueba: AuthPrueba,
+    session: Session,
 ) -> None:
     usuario_id = auth_prueba.contexto.usuario_id
     assert usuario_id is not None
 
-    _subir_factura(client, "F001-00000211", "100.00")
+    documento = _subir_factura(client, "F001-00000211", "100.00")
     _subir_factura(client, "F001-00000212", "200.00")
 
     auth_prueba.como_admin()
@@ -526,6 +527,29 @@ def test_pedido_gerencia_controla_solicitado_ejecutado_y_distribucion(
     assert listado.status_code == 200, listado.text
     assert len(listado.json()) == 1
     assert Decimal(listado.json()[0]["monto_ejecutado"]) == Decimal("0.00")
+
+    expediente = session.get(Expediente, UUID(str(documento["expediente_id"])))
+    assert expediente is not None
+    expediente.pedido_gerencia_id = UUID(pedido["id"])
+    session.commit()
+
+    ruta = f"/api/v1/pagos/pedidos/{pedido['id']}"
+    assert client.patch(ruta, json={"monto_solicitado": "999.00"}).status_code == 409
+    assert client.patch(ruta, json={"estado": "CERRADO"}).status_code == 409
+    assert client.patch(ruta, json={"estado": "CANCELADO"}).status_code == 409
+    assert client.patch(ruta, json={"monto_solicitado": "1200.00"}).status_code == 422
+    aumento = {
+        "monto_solicitado": "1200.00",
+        "monto_anterior_aumento": "1000.00",
+        "motivo_aumento": "Ampliación de presupuesto",
+    }
+    actualizado = client.patch(ruta, json=aumento)
+    assert actualizado.status_code == 200, actualizado.text
+    assert actualizado.json()["id"] == pedido["id"]
+    assert Decimal(actualizado.json()["monto_solicitado"]) == Decimal("1200.00")
+    assert Decimal(actualizado.json()["monto_ejecutado"]) == Decimal("100.00")
+    assert Decimal(actualizado.json()["monto_asignado"]) == Decimal("1000.00")
+    assert client.patch(ruta, json=aumento).status_code == 409
 
 
 def test_porcentaje_produccion_predeterminado_aparece_en_pagos(
