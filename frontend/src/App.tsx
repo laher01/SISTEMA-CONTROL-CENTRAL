@@ -30,6 +30,7 @@ import PaginaLegal from "./paginas/PaginasPublicas";
 import Organizacion from "./paginas/Organizacion";
 import ObservacionesSunat from "./paginas/ObservacionesSunat";
 import MiEquipoResponsable from "./paginas/MiEquipoResponsable";
+import CuentasDepositarResponsable from "./paginas/CuentasDepositarResponsable";
 import ConsolidadoGerencia from "./paginas/ConsolidadoGerencia";
 import Pagos from "./paginas/Pagos";
 import PagoDocumental from "./paginas/PagoDocumental";
@@ -66,6 +67,7 @@ const MENU: { a: string; texto: string; icono: string; roles: RolSesion[] }[] = 
   { a: "/mi-equipo/pedidos", texto: "Pedidos", icono: "▤", roles: ["RESPONSABLE"] },
   { a: "/mi-equipo/cobros", texto: "Cobros y clientes", icono: "◈", roles: ["RESPONSABLE"] },
   { a: "/mi-equipo/pagos", texto: "Pago de Usuarios", icono: "▣", roles: ["RESPONSABLE"] },
+  { a: "/mi-equipo/cuentas-depositar", texto: "Cuentas a depositar", icono: "▤", roles: ["RESPONSABLE"] },
   { a: "/pago-gestores", texto: "Pago de Gestores", icono: "▣", roles: ["USUARIO"] },
   { a: "/comisiones", texto: "Simular comisiones", icono: "◉", roles: ["RESPONSABLE", "USUARIO"] },
   { a: "/subir", texto: "Subir documentos", icono: "↑", roles: ["GESTOR"] },
@@ -338,6 +340,7 @@ export default function App() {
           <Route path="/mi-equipo/pedidos" element={<MiEquipoResponsable inicial="PEDIDOS" />} />
           <Route path="/mi-equipo/cobros" element={<MiEquipoResponsable inicial="COBROS" />} />
           <Route path="/mi-equipo/pagos" element={<MiEquipoResponsable inicial="PAGOS" />} />
+          <Route path="/mi-equipo/cuentas-depositar" element={sesion.rol === "RESPONSABLE" ? <CuentasDepositarResponsable /> : <Navigate to="/" replace />} />
           <Route path="/pago-gestores" element={<PagoGestores />} />
           <Route path="/comisiones" element={<Comisiones sesion={sesion} />} />
           <Route path="/organizacion" element={<Organizacion sesion={sesion} />} />
