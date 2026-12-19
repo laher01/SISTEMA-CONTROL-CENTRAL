@@ -126,6 +126,13 @@ class RecoverySafety(unittest.TestCase):
 
 
 class RecoveryDeployGuard(unittest.TestCase):
+    def test_ci_group_is_separate_from_protected_execution(self):
+        workflow = SCRIPT.parent.parent / '.github' / 'workflows' / 'recover-pr543-existing-services.yml'
+        content = workflow.read_text()
+        self.assertIn("github.event_name == 'pull_request' && format('recover-pr543-ci-{0}', github.ref) || 'fact-central-staging'", content)
+        self.assertIn("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'", content)
+        self.assertIn('environment: staging', content)
+
     def test_no_full_deploy_only_for_exact_recovery_push(self):
         workflow = SCRIPT.parent.parent / ".github" / "workflows" / "deploy-staging.yml"
         shell = workflow.read_text().split("name: Detectar exclusivamente el cambio operativo PR543", 1)[1]

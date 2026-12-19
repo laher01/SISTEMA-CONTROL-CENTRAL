@@ -15,7 +15,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: fact-central-staging
+  # PR CI has no VPS access and must not cancel pending deploy verification.
+  group: ${{ github.event_name == 'pull_request' && format('recover-pr543-ci-{0}', github.ref) || 'fact-central-staging' }}
   cancel-in-progress: false
 jobs:
   validate:
