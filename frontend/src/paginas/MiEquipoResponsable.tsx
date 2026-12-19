@@ -1,5 +1,6 @@
 import { TablaProduccion, TarjetasResumenPedidos, usePeriodoPedidos, useProduccionPedidos } from "./ProduccionPedidos";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { eliminar, enviarJson, useDatos } from "../api";
 import { formatearMonto } from "../formato";
@@ -495,6 +496,7 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
       </>}
       {pestana === "COBROS" && <>
         <h3>Cobros y clientes</h3>
+        <Link to={`/mi-equipo/cuentas-depositar?mes=${hastaCobro.slice(0, 7)}&moneda=${moneda}`}>Ver cuentas a depositar del mes</Link>
         <p className="tenue">Consulta la producción del periodo. El cálculo de clientes aplica el porcentaje de comisión acordado por receptor; proveedores y Usuarios son vistas separadas.</p>
         <div className="filtros">
           <label>Desde <input type="date" value={desdeCobro} onChange={(e) => setDesdeCobro(e.target.value)} /></label>
@@ -584,6 +586,9 @@ export default function MiEquipoResponsable({ inicial = "USUARIOS" }: { inicial?
       </>}
       {pestana === "PAGOS" && <>
         <h3>Pago de Usuarios</h3>
+        <p>Saldo programado del periodo seleccionado: <strong>{formatearMonto(moneda, sumar(pagos.filter((p) =>
+          p.estado === "PROGRAMADO" && p.periodo_hasta >= desdePago && p.periodo_hasta <= hastaPago
+        ).map((p) => p.saldo)))}</strong> · <Link to={`/mi-equipo/cuentas-depositar?mes=${hastaPago.slice(0, 7)}&moneda=${moneda}`}>Ver cuentas a depositar</Link></p>
         <p>Saldo programado: <strong>{formatearMonto(moneda, sumar(pagos.filter((p) => p.estado === "PROGRAMADO").map((p) => p.saldo)))}</strong></p>
         <p className="tenue">El cálculo aplica el porcentaje del plan a la producción. Los saldos pendientes se suman como dinero adeudado, sin porcentaje; los adelantos se descuentan una sola vez. Programar no equivale a pagar.</p>
         <div className="filtros">

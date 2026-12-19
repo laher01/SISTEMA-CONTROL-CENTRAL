@@ -874,6 +874,29 @@ class PagoERP(ConId, ConTenant, ConCreacion, Base):
     observacion_adelantos: Mapped[str | None] = mapped_column(String(500))
 
 
+class PlanDepositosERP(ConId, ConTenant, ConCreacion, Base):
+    """Asignaciones bancarias previstas; no constituyen pagos ni movimientos contables."""
+
+    __tablename__ = "planes_depositos_erp"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "responsable_id",
+            "beneficiario_id",
+            "periodo_mes",
+            "moneda",
+            name="uq_planes_depositos_periodo",
+        ),
+    )
+
+    responsable_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("miembros.id"), index=True)
+    beneficiario_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("miembros.id"))
+    periodo_mes: Mapped[date] = mapped_column(Date)
+    moneda: Mapped[str] = mapped_column(String(3))
+    distribucion: Mapped[JsonDict] = mapped_column(default=dict)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+
+
 class DevengoComisionUsuarioERP(ConId, ConTenant, ConCreacion, Base):
     """Comisión calculada una vez por factura y pendiente hasta asignarla a un pago."""
 
