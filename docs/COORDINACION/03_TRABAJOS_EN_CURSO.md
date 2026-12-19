@@ -4,7 +4,7 @@
 
 | ID | Trabajo | Área | Responsable | Estado | Rama / PR | Archivos previstos |
 | --- | --- | --- | --- | --- | --- | --- |
-| VPS-REC-543 | Recuperación puntual de frontend y worker tras timeout de PR #543 | VPS / observabilidad | Chat operativo, autorizado por propietario | Desarrollo y CI; sin reconstrucción ni cambios a DB | `fix/recovery-pr543-main-20261219` | Workflow manual protegido, script y pruebas de arranque; guard únicamente para este push de recuperación |
+| VPS-REC-543 | Recuperación puntual de frontend y worker tras timeout de PR #543 | VPS / observabilidad | Chat operativo, autorizado por propietario | Cinco pruebas locales aprobadas; CI y recuperación remota pendientes, sin reconstrucción ni cambios a DB | `fix/recovery-pr543-main-20261219` | Workflow manual protegido, script y pruebas de arranque; guard únicamente para este push de recuperación |
 | SAAS-PORTADA-ACCESOS | Accesos de plataforma y empresas en portada Nexomar | SaaS / Landing | Chat operativo | En validación | `feat/accesos-portada` | Portada, login, panel web, Nginx y autenticación |
 | PAG-FILTROS-MES | Filtros mensuales y cotización automática en Pagos ERP | Pagos | Chat operativo | En validación local | `fix/filtros-pagos-mes` | Consolidado, responsables y liquidación de usuarios |
 | EXP-PERIODO-INICIAL | Mes inicial según facturas visibles | Expedientes | Chat operativo | En desarrollo | `feat/expedientes-periodo-inicial` | Ruta y vista de Expedientes |
