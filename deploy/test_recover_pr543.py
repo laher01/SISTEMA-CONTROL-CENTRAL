@@ -137,6 +137,7 @@ class RecoveryDeployGuard(unittest.TestCase):
             "deploy/recover-pr543-existing-services.sh",
             "deploy/test_recover_pr543.py",
             "docs/COORDINACION/03_TRABAJOS_EN_CURSO.md",
+            "tests/test_recovery_isolated.py",
         ]
         old = "bb8d14dc84cfaf4e9cda615d256aa25c8eab4fa6"
         cases = [

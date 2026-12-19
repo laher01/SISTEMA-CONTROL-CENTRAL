@@ -38,7 +38,7 @@ jobs:
           set -euo pipefail
           skip=false
           if [ "$EVENT" = push ] && [ "$BEFORE" = bb8d14dc84cfaf4e9cda615d256aa25c8eab4fa6 ]; then
-            expected=$(printf '%s\n' '.github/workflows/deploy-staging.yml' '.github/workflows/recover-pr543-existing-services.yml' 'deploy/recover-pr543-existing-services.sh' 'deploy/test_recover_pr543.py' 'docs/COORDINACION/03_TRABAJOS_EN_CURSO.md' | LC_ALL=C sort)
+            expected=$(printf '%s\n' '.github/workflows/deploy-staging.yml' '.github/workflows/recover-pr543-existing-services.yml' 'deploy/recover-pr543-existing-services.sh' 'deploy/test_recover_pr543.py' 'docs/COORDINACION/03_TRABAJOS_EN_CURSO.md' 'tests/test_recovery_isolated.py' | LC_ALL=C sort)
             actual=$(git diff --name-only "$BEFORE" "$AFTER" | LC_ALL=C sort)
             if [ "$actual" = "$expected" ]; then
               skip=true

@@ -72,9 +72,10 @@ class RecoveryFixtureTests(unittest.TestCase):
         self.assertIn('test "${{ github.ref_name }}" = "main"', workflow)
         self.assertIn("deploy/preflight-backup-restore-items.sh", workflow)
         self.assertIn(
-            "needs: [verify-backend, verify-frontend, verify-recovery-isolated, verify-recovery-docker]",
+            "needs: [classify-recovery-only, verify-backend, verify-frontend, verify-recovery-isolated, verify-recovery-docker]",
             workflow,
         )
+        self.assertIn("needs.classify-recovery-only.outputs.skip == 'false'", workflow)
         self.assertNotIn("ORACLE_AUTO_DEPLOY_ENABLED", workflow)
         self.assertNotIn("ORACLE_RECOVERY_VERIFIED", workflow)
         self.assertNotIn("oracle-autodeploy", workflow)
