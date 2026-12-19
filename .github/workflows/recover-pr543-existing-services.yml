@@ -1,0 +1,78 @@
+name: recover-pr543-existing-services
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/recover-pr543-existing-services.yml'
+      - 'deploy/recover-pr543-existing-services.sh'
+      - 'deploy/test_recover_pr543.py'
+  workflow_dispatch:
+    inputs:
+      confirmacion:
+        description: 'Confirmación de recuperación de contenedores existentes PR543'
+        type: string
+        required: true
+        default: 'PR543'
+permissions:
+  contents: read
+concurrency:
+  # PR CI has no VPS access and must not cancel pending deploy verification.
+  group: ${{ github.event_name == 'pull_request' && format('recover-pr543-ci-{0}', github.ref) || 'fact-central-staging' }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n deploy/recover-pr543-existing-services.sh
+      - run: python3 -m unittest discover -s deploy -p 'test_recover_pr543.py' -v
+  recuperar:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirmacion == 'PR543'
+    needs: [validate]
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar destino y secretos
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_DEPLOY_PATH: ${{ secrets.VPS_DEPLOY_PATH }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          test "$VPS_HOST" = "132.145.233.172"
+          test "$VPS_USER" = "ubuntu"
+          for name in VPS_DEPLOY_PATH VPS_SSH_PRIVATE_KEY VPS_SSH_KNOWN_HOSTS; do
+            test -n "${!name:-}" || { echo "::error::Falta $name"; exit 1; }
+          done
+      - name: Configurar acceso SSH existente
+        env:
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+      - name: Recuperar solo contenedores existentes del PR 543
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_DEPLOY_PATH: ${{ secrets.VPS_DEPLOY_PATH }}
+        run: |
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$VPS_USER@$VPS_HOST" \
+            "cd -- '$VPS_DEPLOY_PATH' && bash -s" < deploy/recover-pr543-existing-services.sh
+      - name: Verificar acceso HTTPS publico
+        run: |
+          for attempt in $(seq 1 12); do
+            if curl -fsS --max-time 15 https://app.nexomarnegocioseirl.online/health >/dev/null &&
+               curl -fsS --max-time 15 https://app.nexomarnegocioseirl.online/ingresar >/dev/null; then
+              echo "HTTPS_PUBLICO_OK"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::HTTPS publico no responde"
+          exit 1

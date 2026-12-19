@@ -18,6 +18,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  classify-recovery-only:
+    # Exclusión puntual de este push de recuperación; no cambia ningún gate de despliegue normal.
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.scope.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push' && github.event.before == 'bb8d14dc84cfaf4e9cda615d256aa25c8eab4fa6'
+        with:
+          fetch-depth: 2
+      - id: scope
+        name: Detectar exclusivamente el cambio operativo PR543
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          skip=false
+          if [ "$EVENT" = push ] && [ "$BEFORE" = bb8d14dc84cfaf4e9cda615d256aa25c8eab4fa6 ]; then
+            expected=$(printf '%s\n' '.github/workflows/deploy-staging.yml' '.github/workflows/recover-pr543-existing-services.yml' 'deploy/recover-pr543-existing-services.sh' 'deploy/test_recover_pr543.py' 'docs/COORDINACION/03_TRABAJOS_EN_CURSO.md' 'tests/test_recovery_isolated.py' | LC_ALL=C sort)
+            actual=$(git diff --name-only "$BEFORE" "$AFTER" | LC_ALL=C sort)
+            if [ "$actual" = "$expected" ]; then
+              skip=true
+              echo "Push de recuperación operacional; ejecutar solo el workflow manual protegido"
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
   verify-backend:
     runs-on: ubuntu-latest
     defaults:
@@ -88,10 +117,11 @@ jobs:
         run: bash tests/integration/recovery_docker_isolated.sh
 
   deploy:
-    # Todo push a main se despliega en staging después de aprobar las verificaciones.
+    # Todo push normal a main se despliega después de aprobar las verificaciones.
+    # Única excepción: el push de recuperación PR543 identificado por SHA y lista exacta de archivos.
     # El despacho manual usa el mismo entorno y las mismas credenciales.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
-    needs: [verify-backend, verify-frontend, verify-recovery-isolated, verify-recovery-docker]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.classify-recovery-only.outputs.skip == 'false'
+    needs: [classify-recovery-only, verify-backend, verify-frontend, verify-recovery-isolated, verify-recovery-docker]
     runs-on: ubuntu-latest
     environment: staging
     timeout-minutes: 20
