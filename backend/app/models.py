@@ -8,6 +8,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     MetaData,
@@ -472,6 +473,45 @@ class PerfilExtraccion(ConId, ConTenant, ConCreacion, Base):
     updated_at: Mapped[datetime] = mapped_column(
         default=ahora, onupdate=ahora, server_default=func.now()
     )
+
+
+class PerfilDocumentalNexus(ConId, ConTenant, ConCreacion, Base):
+    """Regla estructural por tenant: jamás contiene valores fiscales aprendidos."""
+
+    __tablename__ = "perfiles_documentales_nexus"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "huella", "campo"),
+        UniqueConstraint("tenant_id", "id"),
+    )
+
+    huella: Mapped[str] = mapped_column(String(64))
+    tipo_documento: Mapped[str] = mapped_column(String(6))
+    campo: Mapped[str] = mapped_column(String(40))
+    regla: Mapped[str] = mapped_column(String(80))
+    estado: Mapped[str] = mapped_column(String(20))
+
+
+class MuestraPerfilNexus(ConId, ConTenant, ConCreacion, Base):
+    """Trazabilidad sin importar texto ni valores; una evidencia por identidad."""
+
+    __tablename__ = "muestras_perfil_nexus"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "perfil_id"],
+            ["perfiles_documentales_nexus.tenant_id", "perfiles_documentales_nexus.id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("tenant_id", "perfil_id", "hash_identidad"),
+        UniqueConstraint("tenant_id", "perfil_id", "sha256"),
+        UniqueConstraint("tenant_id", "perfil_id", "documento_id"),
+    )
+
+    perfil_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    # Sin FK a documentos: MISD conserva su política de retirada; el servicio
+    # excluye muestras retiradas o inexistentes al reutilizar un perfil.
+    documento_id: Mapped[uuid.UUID] = mapped_column()
+    sha256: Mapped[str] = mapped_column(String(64))
+    hash_identidad: Mapped[str] = mapped_column(String(64))
 
 
 class CorreccionIA(ConId, ConTenant, ConCreacion, Base):

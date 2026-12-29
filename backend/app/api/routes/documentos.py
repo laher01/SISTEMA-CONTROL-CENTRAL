@@ -1,6 +1,7 @@
 import hashlib
 import io
 import uuid
+from copy import deepcopy
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -49,7 +50,7 @@ from app.schemas import (
     RelacionSugeridaOut,
 )
 from app.security import cuenta_administradora_responsable
-from app.services import auditoria
+from app.services import auditoria, perfiles_documentales_nexus
 from app.services.ambito_emisor import EstadoAmbitoEmisor, revisar_asignaciones_emisor
 from app.services.ambito_gerencia import alcance_expedientes_gerente, expediente_visible_gerente
 from app.services.aprendizaje_documental import (
@@ -2068,7 +2069,9 @@ def _procesar_y_aplicar(
     datos = documento.datos_extraidos or {}
     existente = datos.get("procesamiento_documental")
     if reutilizar and isinstance(existente, dict):
-        procesamiento = existente
+        procesamiento = deepcopy(existente)
+        if perfiles_documentales_nexus.aplicar(session, documento, procesamiento):
+            guardar_procesamiento(session, documento, procesamiento)
     else:
         contenido = almacen.ruta_absoluta(documento.ruta_storage).read_bytes()
         with _PROCESAMIENTO_LOCK:
@@ -2084,6 +2087,7 @@ def _procesar_y_aplicar(
                 forzar=forzar_cache,
             )
         aplicar_perfiles_aprendidos(session, documento, procesamiento)
+        perfiles_documentales_nexus.aplicar(session, documento, procesamiento)
         guardar_procesamiento(session, documento, procesamiento)
     # Conservar los cambios OCR pendientes antes de refrescar la fila: refresh
     # descarta atributos no volcados y provocaba pérdida de la extracción.
