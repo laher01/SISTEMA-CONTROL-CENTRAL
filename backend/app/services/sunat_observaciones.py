@@ -12,13 +12,30 @@ _FILA = re.compile(
 )
 
 
-def resumir_observaciones_sunat(contenido: bytes) -> dict[str, object]:
-    """Extrae únicamente cifras observadas; requiere verificación independiente."""
+def leer_paginas_sunat(contenido: bytes) -> list[str]:
+    """Lectura acotada del PDF sin persistirlo ni recurrir a servicios externos."""
     if len(contenido) > 20 * 1024 * 1024 or not contenido.startswith(b"%PDF-"):
         raise ValueError("PDF inválido o demasiado grande")
     lector = PdfReader(BytesIO(contenido))
     if lector.is_encrypted or len(lector.pages) > 100:
         raise ValueError("PDF protegido o demasiado extenso")
+    paginas: list[str] = []
+    caracteres = 0
+    for pagina in lector.pages:
+        texto = pagina.extract_text() or ""
+        caracteres += len(texto)
+        if caracteres > 1_000_000:
+            raise ValueError("Texto del PDF demasiado extenso")
+        paginas.append(texto)
+    return paginas
+
+
+def resumir_observaciones_sunat(contenido: bytes) -> dict[str, object]:
+    """Extrae únicamente cifras observadas; requiere verificación independiente."""
+    return resumir_paginas_sunat(leer_paginas_sunat(contenido))
+
+
+def resumir_paginas_sunat(paginas: list[str]) -> dict[str, object]:
     periodos: dict[str, int] = {}
     proveedores: set[str] = set()
     neto = igv = total = Decimal("0.00")
@@ -26,8 +43,7 @@ def resumir_observaciones_sunat(contenido: bytes) -> dict[str, object]:
     filas = 0
     filas_no_leidas = 0
     en_anexo = False
-    for pagina in lector.pages:
-        texto = pagina.extract_text() or ""
+    for texto in paginas:
         if "ANEXO 01.3" in texto:
             en_anexo = False
         if "ANEXO 01.2" in texto and "DETALLE DE COMPROBANTES" in texto:
