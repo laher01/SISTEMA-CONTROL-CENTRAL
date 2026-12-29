@@ -22,6 +22,7 @@ interface Solicitud {
   requiere_revision: boolean;
   motivo: string;
   menciona_anexo: boolean;
+  item_anexo?: string | null;
 }
 interface Archivo {
   id: string;
@@ -40,6 +41,7 @@ interface Referencia {
   serie: string;
   correlativo: string;
   fecha_emision: string;
+  monto_total?: string;
   estado: string;
   expediente_id: string | null;
   documentos: Grupo[];
@@ -51,6 +53,9 @@ interface Resultado {
   solicitudes: Solicitud[];
   confirmados: string[];
   referencias_detectadas: number;
+  referencias_en_alcance?: number;
+  contraste_bloqueado?: boolean;
+  top10_por_proveedor?: boolean;
   advertencias: string[];
   resumen_observaciones: Resumen | null;
   resultados: Referencia[];
@@ -65,8 +70,14 @@ const estados: Record<string, string> = {
   NO_LOCALIZADO_EN_AMBITO: "No localizado en el ámbito autorizado",
   AMBIGUO: "Coincidencia ambigua, revisar",
   EXPEDIENTE_PENDIENTE_APROBACION: "Expediente pendiente de aprobación",
+  ALCANCE_REQUIERE_REVISION: "Alcance requiere revisión manual",
+  FUERA_ALCANCE_TOP10: "Fuera de los diez comprobantes seleccionados",
   LOCALIZADO_PARA_REVISION: "Localizado, verificar original",
 };
+function estadoSinContraste(ref: Referencia) {
+  return ["ALCANCE_REQUIERE_REVISION", "FUERA_ALCANCE_TOP10"].includes(ref.estado)
+    ? ref.estado : "PENDIENTE_CONFIRMACION";
+}
 function clave(ref: Referencia) {
   return [ref.emisor_ruc, ref.serie, ref.correlativo, ref.fecha_emision].join("-");
 }
@@ -95,13 +106,13 @@ export default function ObservacionesSunat() {
     setResultado(prev => prev && {
       ...prev, confirmados: [], ruc_contrastado: null,
       resultados: prev.resultados.map(ref => ({
-        ...ref, estado: "PENDIENTE_CONFIRMACION", expediente_id: null, documentos: [],
+        ...ref, estado: estadoSinContraste(ref), expediente_id: null, documentos: [],
       })),
     });
   }
   async function revisar(contrastar: boolean) {
     if (!archivo || cargando || (contrastar && (!resultado || !alcanceConfirmado
-      || !solicitudes.length || !/^\d{11}$/.test(ruc)))) return;
+      || resultado.contraste_bloqueado || !solicitudes.length || !/^\d{11}$/.test(ruc)))) return;
     if (!contrastar) reiniciar();
     setError("");
     setArchivos([]);
@@ -126,7 +137,7 @@ export default function ObservacionesSunat() {
         setResultado(prev => prev && {
           ...prev, confirmados: [], ruc_contrastado: null,
           resultados: prev.resultados.map(ref => ({
-            ...ref, estado: "PENDIENTE_CONFIRMACION", expediente_id: null, documentos: [],
+            ...ref, estado: estadoSinContraste(ref), expediente_id: null, documentos: [],
           })),
         });
       }
@@ -191,34 +202,37 @@ export default function ObservacionesSunat() {
           <ul>{resultado.advertencias.map(aviso => <li key={aviso}>{aviso}</li>)}</ul>
           <div style={{ overflowX: "auto" }}>
             <table>
-              <thead><tr><th>Seleccionar</th><th>Página</th><th>Texto solicitado</th><th>Tipo</th><th>Revisión</th></tr></thead>
+              <thead><tr><th>Seleccionar</th><th>Página</th><th>Ítem</th><th>Texto solicitado</th><th>Tipo</th><th>Revisión</th></tr></thead>
               <tbody>{resultado.solicitudes.map(s => (
                 <tr key={s.id}>
                   <td><input type="checkbox" aria-label={`Seleccionar ${s.id}`} checked={solicitudes.includes(s.id)}
                     disabled={cargando || s.requiere_revision || !s.tipo}
                     onChange={e => cambiarSolicitud(s.id, e.target.checked)} /></td>
-                  <td>{s.pagina}</td><td>{s.texto}</td><td>{s.tipo ? tipos[s.tipo] ?? s.tipo : "Otro"}</td>
+                  <td>{s.pagina}</td><td>{s.item_anexo ?? "—"}</td><td>{s.texto}</td><td>{s.tipo ? tipos[s.tipo] ?? s.tipo : "Otro"}</td>
                   <td>{s.motivo || (s.menciona_anexo ? "Menciona Anexo 01.2" : "Confirmar relación con Anexo 01.2")}</td>
                 </tr>
               ))}</tbody>
             </table>
           </div>
           <h3>Contraste con expedientes</h3>
-          <p>Facturas identificadas: {resultado.referencias_detectadas}. RUC detectado: {resultado.ruc_detectado ?? "No identificado"}.</p>
+          <p>Facturas identificadas: {resultado.referencias_detectadas}. En alcance: {resultado.referencias_en_alcance ?? resultado.referencias_detectadas}. RUC detectado: {resultado.ruc_detectado ?? "No identificado"}.</p>
+          {resultado.top10_por_proveedor && <p>El Anexo 02 limita la búsqueda a hasta diez comprobantes por proveedor.</p>}
+          {resultado.contraste_bloqueado && <p role="alert">Revisa el alcance en el PDF original antes de buscar documentos.</p>}
           <label><input type="checkbox" checked={alcanceConfirmado} disabled={cargando}
             onChange={e => { setAlcanceConfirmado(e.target.checked); setArchivos([]); }} />
-            Confirmo el RUC y que las solicitudes seleccionadas aplican a las facturas del Anexo 01.2.</label>
+            Confirmo el RUC, el alcance y que las condiciones de los ítems seleccionados aplican a las facturas del Anexo 01.2.</label>
           <button type="button" disabled={cargando || !alcanceConfirmado || !solicitudes.length
-            || !/^\d{11}$/.test(ruc) || !resultado.referencias_detectadas} onClick={() => void revisar(true)}>
+            || !/^\d{11}$/.test(ruc) || resultado.contraste_bloqueado
+            || !(resultado.referencias_en_alcance ?? resultado.referencias_detectadas)} onClick={() => void revisar(true)}>
             Buscar documentos solicitados
           </button>
           <div style={{ overflowX: "auto" }}>
             <table>
-              <thead><tr><th>Factura del anexo</th><th>Fecha</th><th>Resultado</th><th>Documentos solicitados</th></tr></thead>
+              <thead><tr><th>Factura del anexo</th><th>Fecha</th><th>Importe del anexo</th><th>Resultado</th><th>Documentos solicitados</th></tr></thead>
               <tbody>{resultado.resultados.map(ref => (
                 <tr key={clave(ref)}>
                   <td>{ref.emisor_ruc} · {ref.serie}-{ref.correlativo} (p. {ref.pagina})</td>
-                  <td>{ref.fecha_emision}</td><td>{estados[ref.estado] ?? ref.estado}</td>
+                  <td>{ref.fecha_emision}</td><td>{ref.monto_total ?? "—"}</td><td>{estados[ref.estado] ?? ref.estado}</td>
                   <td>{ref.documentos.map(grupo => (
                     <div key={grupo.solicitud_id}>
                       <strong>{grupo.solicitud_id} · {tipos[grupo.tipo] ?? grupo.tipo}</strong>

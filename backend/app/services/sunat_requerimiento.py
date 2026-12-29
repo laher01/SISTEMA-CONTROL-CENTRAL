@@ -5,7 +5,8 @@ import re
 import unicodedata
 import uuid
 from dataclasses import asdict, dataclass
-from datetime import date, datetime
+from datetime import date
+from decimal import Decimal
 
 from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session, aliased
@@ -40,14 +41,17 @@ _OTROS_DOCUMENTOS = re.compile(
     r"\b(?:contratos?|libros?|registros? contables?|estados? de cuenta|boletas?|"
     r"tickets?|comprobantes? de pago|medios? de pago|documentacion sustentatoria)\b"
 )
-_ANEXO = re.compile(r"^\s*anexo\s+(\d{1,2}\.\d{1,2})\b")
+_ANEXO = re.compile(r"^\s*anexo\s+(\d{1,2}(?:\.\d{1,2})?)\b")
+_ITEM = re.compile(r"^(\d{2})\s+(proporcionar|exhibir|presentar|adjuntar|entregar)\b", re.I)
+_RUC_ETIQUETA = re.compile(r"\bruc\s*:\s*(\d{11})\b")
+_MONTO = r"-?(?:\d+|\d{1,3}(?:,\d{3})+)\.\d{2}"
 _CANDIDATO = re.compile(r"^20\d{4}\s+6\s+\d{11}\b")
 # Solo se reconoce el formato ya ensayado del Anexo 01.2 del PR #479.
 _FACTURA = re.compile(
     r"^(20\d{2}(?:0[1-9]|1[0-2]))\s+6\s+(\d{11})\s+.+?\s+"
     r"0?1\s+Factura\s+([A-Z0-9]{4})\s+(\d{1,16})\s+"
-    r"(\d{1,2}/\d{1,2}/20\d{2})\s+"
-    r"-?\d[\d,]*\.\d{2}\s+-?\d[\d,]*\.\d{2}\s+-?\d[\d,]*\.\d{2}$",
+    r"(\d{1,2}/\d{1,2}/(?:20\d{2}|\d{2}))\s+"
+    rf"({_MONTO})\s+{_MONTO}\s+({_MONTO})$",
     re.IGNORECASE,
 )
 _RUC_CONTRIBUYENTE = re.compile(r"\bruc\s+(?:del\s+)?contribuyente\s*[:\-]?\s*(\d{11})\b")
@@ -65,6 +69,7 @@ class Solicitud:
     motivo: str
     # El operador debe confirmar la aplicación a las facturas del Anexo 01.2.
     menciona_anexo: bool
+    item_anexo: str | None = None
 
 
 @dataclass(frozen=True)
@@ -75,6 +80,8 @@ class Referencia:
     serie: str
     correlativo: str
     fecha_emision: date
+    base: Decimal
+    total: Decimal
 
 
 def _normalizar(texto: str) -> str:
@@ -83,33 +90,163 @@ def _normalizar(texto: str) -> str:
     )
 
 
+def _items_anexo02(paginas: list[str]) -> tuple[list[Solicitud], bool, set[int]]:
+    """Reconstruye filas numeradas del Anexo 02, sin confundir menciones con solicitudes."""
+    resultados: list[Solicitud] = []
+    paginas_tabla: set[int] = set()
+    top10 = False
+    for pagina, texto in enumerate(paginas, 1):
+        normales = [" ".join(linea.split()) for linea in texto.splitlines()]
+        inicios = [i for i, linea in enumerate(normales) if _normalizar(linea) == "anexo 02"]
+        if not inicios:
+            continue
+        inicio = inicios[0]
+        bloque: list[str] = []
+        for linea in normales[inicio + 1 :]:
+            if _ANEXO.match(_normalizar(linea)):
+                break
+            bloque.append(linea)
+        encabezado = _normalizar(" ".join(bloque))
+        if "detalle de la documentacion" not in encabezado:
+            continue
+        paginas_tabla.add(pagina)
+        top10 = top10 or bool(
+            re.search(
+                r"diez\s*\(10\)\s+comprobantes de mayor precio de venta.+?"
+                r"cada uno de los proveedores.+?anexo 01\.2",
+                encabezado,
+            )
+        )
+        filas: list[tuple[str, str, list[str]]] = []
+        for linea in bloque:
+            if not linea:
+                continue
+            if linea.startswith("___") or re.match(r"^3\s+En los casos", linea):
+                break
+            item = _ITEM.match(linea)
+            if item:
+                filas.append((item.group(1), item.group(2), [linea[item.end() :].strip()]))
+            elif filas:
+                filas[-1][2].append(linea)
+        for numero, accion, cuerpo in filas:
+            literal = " ".join(cuerpo).strip()
+            normal = _normalizar(literal)
+            tipos: list[str | None] = []
+            # Solo estos patrones documentales explícitos se ofrecen como candidatos.
+            # La condición de cada fila debe ser confirmada por el operador.
+            if not re.search(r"\b(?:no|excepto|salvo)\b", normal) and len(literal) <= 4000:
+                if accion.lower() == "exhibir" and normal.startswith("vouchers de los depositos"):
+                    tipos = [TipoDocumento.VCHR.value]
+                elif accion.lower() == "exhibir" and (
+                    "comprobantes de pago fisicos" in normal
+                    and "exhibir los comprobantes de pago seleccionados" in normal
+                    and "guias de remision fisicas" in normal
+                    and "remitente y transportista" in normal
+                ):
+                    tipos = [
+                        TipoDocumento.FACT.value,
+                        TipoDocumento.GRR.value,
+                        TipoDocumento.GRT.value,
+                        None,
+                    ]
+                elif accion.lower() == "proporcionar" and (
+                    normal.startswith("copias de medios de pagos")
+                    and "constancias de transferencia" in normal
+                ):
+                    tipos = [TipoDocumento.VCHR.value, None]
+            for tipo in tipos or [None]:
+                resultados.append(
+                    Solicitud(
+                        f"A{len(resultados) + 1:03d}",
+                        pagina,
+                        f"{accion}: {literal[:4000]}",
+                        tipo,
+                        tipo is None,
+                        "Revisar el requerimiento completo de forma manual."
+                        if tipo is None
+                        else "Candidato documental: confirma la condición y aplicabilidad; "
+                        "no acredita cumplimiento.",
+                        True,
+                        numero,
+                    )
+                )
+    return resultados, top10, paginas_tabla
+
+
+def _fecha_de_fila(fecha: str, periodo: str, formatos: set[str]) -> date | None:
+    primero, segundo, anio = fecha.split("/")
+    a, b = int(primero), int(segundo)
+    if len(anio) == 2:
+        # No adivinar el siglo ni el orden de día/mes de fechas ambiguas.
+        if anio != periodo[2:4]:
+            return None
+        anio = periodo[:4]
+        if a > 12 and b <= 12:
+            orden = "DM"
+        elif b > 12 and a <= 12:
+            orden = "MD"
+        elif a == b:
+            orden = "DM"
+        elif len(formatos) == 1:
+            orden = next(iter(formatos))
+        else:
+            return None
+    else:
+        # Compatibilidad histórica DD/MM/AAAA; MM/DD/AAAA solo si inequívoco.
+        orden = "MD" if b > 12 and a <= 12 else "DM"
+    dia, mes = (a, b) if orden == "DM" else (b, a)
+    try:
+        return date(int(anio), mes, dia)
+    except ValueError:
+        return None
+
+
 def _leer_contenido(
     paginas: list[str],
-) -> tuple[list[Solicitud], list[Referencia], set[str], list[int], int, bool]:
-    solicitudes: list[Solicitud] = []
+) -> tuple[list[Solicitud], list[Referencia], set[str], list[int], int, bool, bool]:
+    solicitudes, top10, paginas_tabla = _items_anexo02(paginas)
+    estructurado = bool(paginas_tabla)
     referencias: list[Referencia] = []
+    pendientes: list[tuple[int, tuple[str, ...]]] = []
     sujetos: set[str] = set()
     sin_texto: list[int] = []
     no_identificadas = 0
-    truncado = False
+    truncado = len(solicitudes) > _MAX_SOLICITUDES
+    solicitudes = solicitudes[:_MAX_SOLICITUDES]
     en_anexo = ""
-    lista = False
-    lista_condicional = False
-    lista_anexo = False
-    referencias_vistas: set[tuple[str, str, str, date]] = set()
+    referencias_vistas: dict[tuple[str, str, str, date], tuple[Decimal, Decimal]] = {}
     for pagina, texto in enumerate(paginas, 1):
         lista = lista_condicional = lista_anexo = False
         if not texto.strip():
             sin_texto.append(pagina)
-            lista = False
             continue
-        # Una página sin texto puede contener datos desconocidos: nunca se asume completitud.
-        for linea in texto.splitlines():
-            literal = " ".join(linea.split())
+        lineas = [" ".join(linea.split()) for linea in texto.splitlines()]
+        encabezados = [
+            (i, m.group(1))
+            for i, linea in enumerate(lineas)
+            if (m := _ANEXO.match(_normalizar(linea)))
+        ]
+        # Algunos PDF dibujan la tabla rotada antes de su encabezado en el stream.
+        # Solo admitir las filas anteriores cuando el primer encabezado explícito
+        # de esa página es el Anexo 01.2 de detalle de comprobantes.
+        if encabezados:
+            indice, nombre = encabezados[0]
+            if (
+                nombre == "01.2"
+                and "detalle de comprobantes" in _normalizar(lineas[indice])
+                and any(_CANDIDATO.match(linea) for linea in lineas[:indice])
+            ):
+                en_anexo = "01.2"
+        pagina_identificada = bool(encabezados) or any(
+            _normalizar(linea).startswith("esquela de citacion") for linea in lineas
+        )
+        for literal in lineas:
             if not literal:
                 continue
             normal = _normalizar(literal)
             sujetos.update(_RUC_CONTRIBUYENTE.findall(normal))
+            if pagina_identificada and normal.startswith("ruc"):
+                sujetos.update(_RUC_ETIQUETA.findall(normal))
             encabezado = _ANEXO.match(normal)
             if encabezado:
                 en_anexo = encabezado.group(1)
@@ -122,25 +259,15 @@ def _leer_contenido(
                 if coincidencia is None:
                     no_identificadas += 1
                     continue
-                periodo, emisor, serie, numero, fecha = coincidencia.groups()
-                try:
-                    fecha_emision = datetime.strptime(fecha, "%d/%m/%Y").date()
-                except ValueError:
-                    no_identificadas += 1
-                    continue
-                if int(numero) <= 0:
-                    no_identificadas += 1
-                    continue
-                clave = (emisor, serie.upper(), str(int(numero)), fecha_emision)
-                if clave in referencias_vistas:
-                    continue
-                if len(referencias) == _MAX_REFERENCIAS:
+                if len(pendientes) >= _MAX_REFERENCIAS:
                     truncado = True
                     continue
-                referencias_vistas.add(clave)
-                referencias.append(Referencia(pagina, periodo, *clave))
+                pendientes.append((pagina, coincidencia.groups()))
                 continue
-
+            # Cuando hay tabla explícita, la narrativa exterior no se interpreta
+            # como obligación adicional. El operador revisa el oficio completo.
+            if estructurado:
+                continue
             es_lista = bool(re.match(r"^(?:\d+[.)]|[a-z]\)|[-•])\s+", normal))
             heredada = lista and es_lista
             if not _SOLICITUD.search(normal) and not heredada:
@@ -190,7 +317,54 @@ def _leer_contenido(
                         menciona_anexo,
                     )
                 )
-    return solicitudes, referencias, sujetos, sin_texto, no_identificadas, truncado
+
+    formatos: set[str] = set()
+    for _, (_, _, _, _, fecha, _, _) in pendientes:
+        a, b, anio = fecha.split("/")
+        if len(anio) == 2:
+            if int(a) > 12 >= int(b):
+                formatos.add("DM")
+            elif int(b) > 12 >= int(a):
+                formatos.add("MD")
+    for pagina, (periodo, emisor, serie, numero, fecha, base, total) in pendientes:
+        fecha_emision = _fecha_de_fila(fecha, periodo, formatos)
+        if fecha_emision is None or int(numero) <= 0:
+            no_identificadas += 1
+            continue
+        clave = (emisor, serie.upper(), str(int(numero)), fecha_emision)
+        importes = (Decimal(base.replace(",", "")), Decimal(total.replace(",", "")))
+        if clave in referencias_vistas:
+            if referencias_vistas[clave] != importes:
+                no_identificadas += 1
+            continue
+        referencias_vistas[clave] = importes
+        referencias.append(Referencia(pagina, periodo, *clave, *importes))
+    return solicitudes, referencias, sujetos, sin_texto, no_identificadas, truncado, top10
+
+
+def _alcance_top10(referencias: list[Referencia]) -> set[Referencia] | None:
+    """Top diez por proveedor solo cuando base y total coinciden en la selección.
+
+    Ante empate al corte o distinta ordenación, no elegir documentos por suposición.
+    """
+    grupos: dict[str, list[Referencia]] = {}
+    for ref in referencias:
+        grupos.setdefault(ref.emisor_ruc, []).append(ref)
+    alcance: set[Referencia] = set()
+    for grupo in grupos.values():
+        if len(grupo) <= 10:
+            alcance.update(grupo)
+            continue
+        por_base = sorted(grupo, key=lambda r: r.base, reverse=True)
+        por_total = sorted(grupo, key=lambda r: r.total, reverse=True)
+        if (
+            por_base[9].base == por_base[10].base
+            or por_total[9].total == por_total[10].total
+            or set(por_base[:10]) != set(por_total[:10])
+        ):
+            return None
+        alcance.update(por_total[:10])
+    return alcance
 
 
 def analizar_requerimiento(
@@ -212,8 +386,8 @@ def analizar_requerimiento(
 
     huella = hashlib.sha256(contenido).hexdigest()
     paginas = leer_paginas_sunat(contenido)
-    solicitudes, referencias, sujetos, sin_texto, no_identificadas, truncado = _leer_contenido(
-        paginas
+    solicitudes, referencias, sujetos, sin_texto, no_identificadas, truncado, top10 = (
+        _leer_contenido(paginas)
     )
     if confirmados:
         if huella != huella_confirmada:
@@ -253,16 +427,48 @@ def analizar_requerimiento(
     except ValueError:
         resumen = None
 
+    if any(s.item_anexo for s in solicitudes):
+        advertencias.append(
+            "Verifica las condiciones de cada ítem del Anexo 02 y el resto del oficio original."
+        )
+    alcance = set(referencias)
+    bloqueado = False
+    if top10:
+        candidatos = _alcance_top10(referencias)
+        if (
+            candidatos is None
+            or truncado
+            or no_identificadas
+            or sin_texto
+            or resumen is None
+            or resumen.get("filas_no_leidas") != 0
+            or resumen.get("filas_leidas") != len(referencias)
+        ):
+            alcance = set()
+            bloqueado = True
+            advertencias.append(
+                "Alcance de los diez comprobantes por proveedor no verificable; "
+                "se requiere revisión antes de contrastar."
+            )
+        else:
+            alcance = candidatos
+            advertencias.append(
+                "Anexo 02: hasta diez comprobantes de mayor precio de venta por proveedor; "
+                "base y total coinciden en la selección. Confirma el alcance."
+            )
     # Solo consultar archivos después de confirmar alcance e identidad; no afirmar cumplimiento.
-    resultados = _contrastar(session, auth, referencias, receptor, seleccion)
+    resultados = _contrastar(session, auth, referencias, receptor, seleccion, alcance, bloqueado)
     return {
         "estado": "REVISION_SUPERVISADA",
         "huella_pdf": huella,
         "ruc_detectado": sujeto_pdf,
-        "ruc_contrastado": receptor if seleccion else None,
+        "ruc_contrastado": receptor if seleccion and alcance else None,
         "solicitudes": [asdict(s) for s in solicitudes],
         "confirmados": [s.id for s in seleccion],
         "referencias_detectadas": len(referencias),
+        "referencias_en_alcance": len(alcance),
+        "contraste_bloqueado": bloqueado,
+        "top10_por_proveedor": top10,
         "filas_no_identificadas": no_identificadas,
         "paginas_sin_texto": sin_texto,
         "lectura_limitada": truncado,
@@ -279,12 +485,14 @@ def _contrastar(
     referencias: list[Referencia],
     receptor_ruc: str | None,
     solicitudes: list[Solicitud],
+    alcance: set[Referencia],
+    bloqueado: bool,
 ) -> list[dict[str, object]]:
     encontrados: dict[tuple[str, str, str, date], list[Expediente]] = {}
     documentos: dict[uuid.UUID | None, list[Documento]] = {}
-    if receptor_ruc and solicitudes and referencias:
+    if receptor_ruc and solicitudes and alcance:
         emisor, receptor = aliased(Empresa), aliased(Empresa)
-        claves = [(r.emisor_ruc, r.serie, r.correlativo, r.fecha_emision) for r in referencias]
+        claves = [(r.emisor_ruc, r.serie, r.correlativo, r.fecha_emision) for r in alcance]
         consulta = (
             select(Expediente, emisor.ruc)
             .join(emisor, Expediente.emisor_id == emisor.id)
@@ -334,11 +542,14 @@ def _contrastar(
             "serie": r.serie,
             "correlativo": r.correlativo,
             "fecha_emision": r.fecha_emision.isoformat(),
+            "monto_total": str(r.total),
             "estado": "PENDIENTE_CONFIRMACION",
             "expediente_id": None,
             "documentos": [],
         }
-        if receptor_ruc and solicitudes:
+        if r not in alcance:
+            base["estado"] = "ALCANCE_REQUIERE_REVISION" if bloqueado else "FUERA_ALCANCE_TOP10"
+        elif receptor_ruc and solicitudes:
             coincidencias = encontrados.get(
                 (r.emisor_ruc, r.serie, r.correlativo, r.fecha_emision), []
             )

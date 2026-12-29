@@ -331,3 +331,103 @@ def test_no_confunde_mencion_y_solicitud_condicional(client, auth_prueba):
     assert lectura["filas_no_identificadas"] == 2
     assert all(s["requiere_revision"] for s in lectura["solicitudes"])
     assert not any("observadas" in s["texto"] for s in lectura["solicitudes"])
+
+
+ANEXO02 = [
+    "ANEXO 02",
+    "Detalle de la documentacion y/o informacion a exhibir y/o proporcionar",
+    "Se solicita la documentacion de los diez (10) comprobantes de mayor precio de venta",
+    "correspondientes a cada uno de los proveedores detallados en el ANEXO 01.2:",
+    "01 Proporcionar Un cuadro con el detalle de los comprobantes seleccionados.",
+    "02 Exhibir En caso de tratarse de comprobantes de pago fisicos o guias de remision fisicas",
+    "(remitente y transportista), exhibir los comprobantes de pago seleccionados,",
+    "guias de remision y contratos, de corresponder.",
+    "03 Exhibir Vouchers de los depositos en cuenta con los cuales se cancelaron",
+    "los comprobantes seleccionados, de corresponder.",
+    "04 Proporcionar Copias de medios de pagos con los cuales se cancelaron los",
+    "comprobantes (cheques, constancias de transferencia, etc.), de corresponder.",
+    "05 Proporcionar El archivo en formato PDF de los estados de cuenta bancarios.",
+    "06 Exhibir Libros y registros.",
+    "07 Exhibir Registro de Compras.",
+    "__________",
+    "3 En los casos de no corresponder indicar por escrito esta situacion.",
+]
+
+
+def fila_corta(numero: int, valor: int, fecha: str = "11/30/25", emisor: str = EMISOR) -> str:
+    return (
+        f"202511 6 {emisor} PROVEEDOR 1 Factura F001 {numero:04} "
+        f"{fecha} {valor:.2f} {valor * 0.18:.2f} {valor * 1.18:.2f}"
+    )
+
+
+def esquela_tabular(filas: list[str]) -> bytes:
+    return pdf(
+        ["ESQUELA DE CITACION", f"RUC : {RUC}", "Se solicita revisar el anexo correspondiente."],
+        ANEXO02,
+        [*filas, "ANEXO 01.2 - DETALLE DE COMPROBANTES", f"RUC : {RUC}"],
+        ["ANEXO 01.3 - OTROS DATOS"],
+    )
+
+
+def test_esquela_tabular_contraste_condicional(client, session, auth_prueba):
+    auth_prueba.como_admin()
+    tenant = auth_prueba.contexto.tenant_id
+    emisor, receptor = empresa(session, tenant, EMISOR), empresa(session, tenant, RUC)
+    exp = expediente(session, tenant, emisor, receptor, fecha=date(2025, 11, 30))
+    factura = documento(session, tenant, exp, "factura.pdf")
+    voucher = documento(session, tenant, exp, "voucher.pdf", "VCHR")
+    session.commit()
+    contenido = esquela_tabular([fila_corta(i, i * 100) for i in range(1, 9)])
+    respuesta = consultar(client, contenido)
+    assert respuesta.status_code == 200, respuesta.text
+    lectura = respuesta.json()
+    assert lectura["ruc_detectado"] == RUC
+    assert lectura["referencias_detectadas"] == lectura["referencias_en_alcance"] == 8
+    assert lectura["top10_por_proveedor"] and not lectura["contraste_bloqueado"]
+    assert {s["item_anexo"] for s in lectura["solicitudes"]} == {
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+    }
+    assert all(r["fecha_emision"] == "2025-11-30" for r in lectura["resultados"])
+    assert all(not r["documentos"] for r in lectura["resultados"])
+    segunda = confirmar(client, contenido, lectura, {"VCHR"})
+    assert segunda.status_code == 200, segunda.text
+    grupos = segunda.json()["resultados"][0]["documentos"]
+    assert len(grupos) == 2
+    assert {a["id"] for g in grupos for a in g["archivos"]} == {str(voucher.id)}
+    assert all(a["id"] != str(factura.id) for g in grupos for a in g["archivos"])
+
+
+def test_top10_por_proveedor_y_empate(client, auth_prueba):
+    auth_prueba.como_admin()
+    filas = [fila_corta(i, i * 100) for i in range(1, 13)]
+    filas += [fila_corta(i, i * 100, emisor="20000000002") for i in range(1, 3)]
+    lectura = consultar(client, esquela_tabular(filas)).json()
+    assert lectura["referencias_detectadas"] == 14
+    assert lectura["referencias_en_alcance"] == 12
+    assert {
+        r["correlativo"] for r in lectura["resultados"] if r["estado"] == "FUERA_ALCANCE_TOP10"
+    } == {"1", "2"}
+    filas[1] = fila_corta(2, 300)
+    contenido = esquela_tabular(filas)
+    lectura = consultar(client, contenido).json()
+    assert lectura["contraste_bloqueado"]
+    assert lectura["referencias_en_alcance"] == 0
+    assert all(r["estado"] == "ALCANCE_REQUIERE_REVISION" for r in lectura["resultados"])
+    confirmacion = confirmar(client, contenido, lectura, {"VCHR"})
+    assert confirmacion.status_code == 200
+    assert confirmacion.json()["ruc_contrastado"] is None
+
+
+def test_fecha_ambigua_no_se_adivina(client, auth_prueba):
+    auth_prueba.como_admin()
+    lectura = consultar(client, esquela_tabular([fila_corta(1, 100, "02/03/25")])).json()
+    assert lectura["referencias_detectadas"] == 0
+    assert lectura["filas_no_identificadas"] == 1
+    assert lectura["contraste_bloqueado"]

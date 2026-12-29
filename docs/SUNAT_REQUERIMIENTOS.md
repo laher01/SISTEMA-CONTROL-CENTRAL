@@ -41,3 +41,20 @@ Pruebas con PDF nativo sintético, sin datos tributarios reales. Verificar lectu
 histórica, confirmaciones, aislamiento, documentos eliminados y pendientes,
 ámbito gerencial, permisos de Secretaría y cambios de PDF. La validación con una
 esquela real autorizada y sus anexos sigue pendiente.
+
+### Formato tabular del Anexo 02 y tablas rotadas
+
+El lector reconstruye los ítems numerados conservando su texto y condiciones.
+Reconoce filas del Anexo 01.2 extraídas antes de su encabezado cuando este
+identifica explícitamente el detalle de comprobantes. Las fechas cortas se
+resuelven con evidencia inequívoca de orden y año; las ambiguas requieren revisión.
+Cuando el Anexo 02 limita el alcance a diez comprobantes por proveedor, se
+seleccionan hasta diez solo si la lectura está completa y coinciden las
+selecciones por base y total; empates o discrepancias bloquean el contraste.
+La confirmación de cada condición es humana. Cuadros, contratos, estados de
+cuenta y libros permanecen en revisión manual. No acredita cumplimiento.
+
+Prueba privada con PDF real de seis páginas: ocho referencias y siete ítems
+identificados. Se conserva la advertencia de diferencia aritmética original.
+Los datos identificativos y el PDF real no se incorporan al repositorio.
+Las pruebas versionadas emplean exclusivamente documentos sintéticos.
