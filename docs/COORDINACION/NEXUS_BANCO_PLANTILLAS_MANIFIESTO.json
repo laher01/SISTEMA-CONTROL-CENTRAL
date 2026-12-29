@@ -1,0 +1,2217 @@
+{
+  "purpose": "evaluation_only",
+  "source": "https://huggingface.co/datasets/hyperbots-inc/synthetic-varied-templates",
+  "author": "Hyperbots Inc.",
+  "license": "CC BY 4.0",
+  "revision": "8a7c1e4923baefcfc4f75d1882ee91bccb554906",
+  "metadata_sha256": "d9dbacc492c4897e1fd2bc4ace3b7eab10f361a4d4b4d443fb64c9b2c9fff0db",
+  "templates": [
+    {
+      "id": "vt-t001",
+      "signature": "8a740589b6ca",
+      "document_type": "invoice",
+      "page_size": "A5",
+      "layout": {
+        "header": "title_top_left",
+        "meta": "stacked_boxes",
+        "party": "side_by_side",
+        "table": "zebra",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "inline_row",
+        "date": "dmy",
+        "money": "sym"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t002",
+      "signature": "8b7bff55bb83",
+      "document_type": "purchase_order",
+      "page_size": "A4",
+      "layout": {
+        "header": "split_band",
+        "meta": "ruled_kv",
+        "party": "bill_to_only",
+        "table": "no_lines",
+        "columns": [
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "iso",
+        "money": "plain"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t003",
+      "signature": "494eeea04979",
+      "document_type": "receipt",
+      "page_size": "A5",
+      "layout": {
+        "header": "split_band",
+        "meta": "stacked_boxes",
+        "party": "boxed_pair",
+        "table": "no_lines",
+        "columns": [
+          "qty",
+          "description",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "dmy",
+        "money": "eu"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t004",
+      "signature": "d5cd3ab1fec7",
+      "document_type": "delivery_note",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "grid_2col",
+        "party": "boxed_pair",
+        "table": "no_lines",
+        "columns": [
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "iso",
+        "money": "code"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t005",
+      "signature": "13c80675beea",
+      "document_type": "credit_note",
+      "page_size": "Legal",
+      "layout": {
+        "header": "title_top_left",
+        "meta": "grid_2col",
+        "party": "stacked",
+        "table": "no_lines",
+        "columns": [
+          "qty",
+          "description",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "inline_row",
+        "date": "us",
+        "money": "code"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t006",
+      "signature": "3cc778c04df9",
+      "document_type": "quote",
+      "page_size": "A4",
+      "layout": {
+        "header": "split_band",
+        "meta": "single_row",
+        "party": "stacked",
+        "table": "h_rules",
+        "columns": [
+          "code",
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "short",
+        "money": "eu"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t007",
+      "signature": "e15c6ec95d7b",
+      "document_type": "statement",
+      "page_size": "Letter",
+      "layout": {
+        "header": "minimal_rule",
+        "meta": "stacked_boxes",
+        "party": "boxed_pair",
+        "table": "no_lines",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "dot",
+        "money": "plain"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t008",
+      "signature": "05024ecbfd8b",
+      "document_type": "remittance_advice",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "minimal_rule",
+        "meta": "inline_lines",
+        "party": "bill_to_only",
+        "table": "h_rules",
+        "columns": [
+          "qty",
+          "description",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "long",
+        "money": "code"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t009",
+      "signature": "07b4960ad221",
+      "document_type": "expense_claim",
+      "page_size": "Letter",
+      "layout": {
+        "header": "title_top_left",
+        "meta": "inline_lines",
+        "party": "bill_to_only",
+        "table": "full_grid",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "us",
+        "money": "sym"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t010",
+      "signature": "50c190c5d24e",
+      "document_type": "utility_bill",
+      "page_size": "A4",
+      "layout": {
+        "header": "sidebar",
+        "meta": "stacked_boxes",
+        "party": "bill_to_only",
+        "table": "header_fill",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "iso",
+        "money": "code"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t011",
+      "signature": "0402fa0fcaf8",
+      "document_type": "invoice",
+      "page_size": "A4",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "stacked_boxes",
+        "party": "bill_to_only",
+        "table": "zebra",
+        "columns": [
+          "description",
+          "code",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "us",
+        "money": "code"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t012",
+      "signature": "c69e44ee5ccf",
+      "document_type": "purchase_order",
+      "page_size": "A5",
+      "layout": {
+        "header": "logo_left_title_right",
+        "meta": "stacked_boxes",
+        "party": "side_by_side",
+        "table": "no_lines",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "long",
+        "money": "sym"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t013",
+      "signature": "a37d6516438e",
+      "document_type": "receipt",
+      "page_size": "Letter",
+      "layout": {
+        "header": "split_band",
+        "meta": "ruled_kv",
+        "party": "stacked",
+        "table": "no_lines",
+        "columns": [
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "inline_row",
+        "date": "eu",
+        "money": "code"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t014",
+      "signature": "033c7a7a939d",
+      "document_type": "delivery_note",
+      "page_size": "Letter",
+      "layout": {
+        "header": "sidebar",
+        "meta": "right_box",
+        "party": "boxed_pair",
+        "table": "no_lines",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "us",
+        "money": "eu"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t015",
+      "signature": "88ce998d3d10",
+      "document_type": "credit_note",
+      "page_size": "Letter",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "right_box",
+        "party": "side_by_side",
+        "table": "boxed_outer",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "inline_row",
+        "date": "short",
+        "money": "plain"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t016",
+      "signature": "f1d7d5046a6f",
+      "document_type": "quote",
+      "page_size": "A4",
+      "layout": {
+        "header": "logo_left_title_right",
+        "meta": "ruled_kv",
+        "party": "boxed_pair",
+        "table": "boxed_outer",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "long",
+        "money": "plain"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t017",
+      "signature": "8527e3fee8a7",
+      "document_type": "statement",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "split_band",
+        "meta": "inline_lines",
+        "party": "boxed_pair",
+        "table": "h_rules",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "us",
+        "money": "code"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t018",
+      "signature": "2d7e68e23ad9",
+      "document_type": "remittance_advice",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "minimal_rule",
+        "meta": "single_row",
+        "party": "side_by_side",
+        "table": "h_rules",
+        "columns": [
+          "description",
+          "code",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "us",
+        "money": "eu"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t019",
+      "signature": "6bff766221de",
+      "document_type": "expense_claim",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "single_row",
+        "party": "stacked",
+        "table": "zebra",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "eu",
+        "money": "eu"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t020",
+      "signature": "ada42e463156",
+      "document_type": "utility_bill",
+      "page_size": "A4",
+      "layout": {
+        "header": "split_band",
+        "meta": "ruled_kv",
+        "party": "bill_to_only",
+        "table": "double_rule",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "us",
+        "money": "code"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t021",
+      "signature": "35e2e57b9a2f",
+      "document_type": "invoice",
+      "page_size": "Letter",
+      "layout": {
+        "header": "sidebar",
+        "meta": "stacked_boxes",
+        "party": "bill_to_only",
+        "table": "boxed_outer",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "inline_row",
+        "date": "dot",
+        "money": "sym"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t022",
+      "signature": "c5f587099704",
+      "document_type": "purchase_order",
+      "page_size": "A4",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "ruled_kv",
+        "party": "stacked",
+        "table": "full_grid",
+        "columns": [
+          "description",
+          "code",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "dmy",
+        "money": "plain"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t023",
+      "signature": "5c6b969a312f",
+      "document_type": "receipt",
+      "page_size": "A5",
+      "layout": {
+        "header": "sidebar",
+        "meta": "grid_2col",
+        "party": "side_by_side",
+        "table": "header_fill",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "long",
+        "money": "eu"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t024",
+      "signature": "31433419fa46",
+      "document_type": "delivery_note",
+      "page_size": "A4",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "ruled_kv",
+        "party": "stacked",
+        "table": "full_grid",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "inline_row",
+        "date": "us",
+        "money": "sym"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t025",
+      "signature": "d444081ecbac",
+      "document_type": "credit_note",
+      "page_size": "Letter",
+      "layout": {
+        "header": "split_band",
+        "meta": "stacked_boxes",
+        "party": "stacked",
+        "table": "full_grid",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "inline_row",
+        "date": "us",
+        "money": "eu"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t026",
+      "signature": "f10a77f0cb2d",
+      "document_type": "quote",
+      "page_size": "A4",
+      "layout": {
+        "header": "split_band",
+        "meta": "ruled_kv",
+        "party": "side_by_side",
+        "table": "header_fill",
+        "columns": [
+          "code",
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "dmy",
+        "money": "sym"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t027",
+      "signature": "70a43aa2acec",
+      "document_type": "statement",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "split_band",
+        "meta": "single_row",
+        "party": "stacked",
+        "table": "zebra",
+        "columns": [
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "us",
+        "money": "code"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t028",
+      "signature": "17845f254ebf",
+      "document_type": "remittance_advice",
+      "page_size": "A4",
+      "layout": {
+        "header": "logo_left_title_right",
+        "meta": "stacked_boxes",
+        "party": "side_by_side",
+        "table": "header_fill",
+        "columns": [
+          "description",
+          "code",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "inline_row",
+        "date": "eu",
+        "money": "code"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t029",
+      "signature": "b7639fc9c69c",
+      "document_type": "expense_claim",
+      "page_size": "Letter",
+      "layout": {
+        "header": "logo_left_title_right",
+        "meta": "grid_2col",
+        "party": "boxed_pair",
+        "table": "h_rules",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "dot",
+        "money": "sym"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t030",
+      "signature": "08d3e1d21989",
+      "document_type": "utility_bill",
+      "page_size": "Legal",
+      "layout": {
+        "header": "sidebar",
+        "meta": "inline_lines",
+        "party": "stacked",
+        "table": "no_lines",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "long",
+        "money": "plain"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t031",
+      "signature": "92e964e81d44",
+      "document_type": "invoice",
+      "page_size": "Letter",
+      "layout": {
+        "header": "sidebar",
+        "meta": "inline_lines",
+        "party": "side_by_side",
+        "table": "double_rule",
+        "columns": [
+          "qty",
+          "description",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "iso",
+        "money": "plain"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t032",
+      "signature": "b8f9f55ca835",
+      "document_type": "purchase_order",
+      "page_size": "A4",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "ruled_kv",
+        "party": "boxed_pair",
+        "table": "h_rules",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "dmy",
+        "money": "plain"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t033",
+      "signature": "f4452dab5f0c",
+      "document_type": "receipt",
+      "page_size": "A5",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "stacked_boxes",
+        "party": "stacked",
+        "table": "zebra",
+        "columns": [
+          "qty",
+          "description",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "dot",
+        "money": "eu"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t034",
+      "signature": "6d684d280b73",
+      "document_type": "delivery_note",
+      "page_size": "Letter",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "right_box",
+        "party": "stacked",
+        "table": "header_fill",
+        "columns": [
+          "description",
+          "code",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "us",
+        "money": "code"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t035",
+      "signature": "ffb2e089c152",
+      "document_type": "credit_note",
+      "page_size": "A5",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "single_row",
+        "party": "side_by_side",
+        "table": "header_fill",
+        "columns": [
+          "code",
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "iso",
+        "money": "sym"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t036",
+      "signature": "e24791ae6eb3",
+      "document_type": "quote",
+      "page_size": "Letter",
+      "layout": {
+        "header": "title_top_left",
+        "meta": "stacked_boxes",
+        "party": "bill_to_only",
+        "table": "header_fill",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "long",
+        "money": "code"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t037",
+      "signature": "cb65287c4c18",
+      "document_type": "statement",
+      "page_size": "A4",
+      "layout": {
+        "header": "split_band",
+        "meta": "stacked_boxes",
+        "party": "bill_to_only",
+        "table": "double_rule",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "short",
+        "money": "sym"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t038",
+      "signature": "355b2a441428",
+      "document_type": "remittance_advice",
+      "page_size": "A4",
+      "layout": {
+        "header": "split_band",
+        "meta": "right_box",
+        "party": "bill_to_only",
+        "table": "double_rule",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "eu",
+        "money": "sym"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t039",
+      "signature": "5a84be5201f4",
+      "document_type": "expense_claim",
+      "page_size": "A4",
+      "layout": {
+        "header": "minimal_rule",
+        "meta": "single_row",
+        "party": "side_by_side",
+        "table": "h_rules",
+        "columns": [
+          "code",
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "dot",
+        "money": "plain"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t040",
+      "signature": "6040aea61e07",
+      "document_type": "utility_bill",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "right_box",
+        "party": "stacked",
+        "table": "no_lines",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "long",
+        "money": "sym"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t041",
+      "signature": "ae75fe682967",
+      "document_type": "invoice",
+      "page_size": "A4",
+      "layout": {
+        "header": "title_top_left",
+        "meta": "single_row",
+        "party": "boxed_pair",
+        "table": "h_rules",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "dmy",
+        "money": "eu"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t042",
+      "signature": "5890e1d176de",
+      "document_type": "purchase_order",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "split_band",
+        "meta": "stacked_boxes",
+        "party": "side_by_side",
+        "table": "double_rule",
+        "columns": [
+          "description",
+          "code",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "iso",
+        "money": "sym"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t043",
+      "signature": "a752fb9b1ab1",
+      "document_type": "receipt",
+      "page_size": "A5",
+      "layout": {
+        "header": "title_top_left",
+        "meta": "single_row",
+        "party": "boxed_pair",
+        "table": "boxed_outer",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "long",
+        "money": "plain"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t044",
+      "signature": "24ae05df181f",
+      "document_type": "delivery_note",
+      "page_size": "Legal",
+      "layout": {
+        "header": "split_band",
+        "meta": "right_box",
+        "party": "side_by_side",
+        "table": "double_rule",
+        "columns": [
+          "description",
+          "code",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "dmy",
+        "money": "code"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t045",
+      "signature": "269337684343",
+      "document_type": "credit_note",
+      "page_size": "Letter",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "stacked_boxes",
+        "party": "side_by_side",
+        "table": "boxed_outer",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "long",
+        "money": "sym"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t046",
+      "signature": "480c2eaf5cd1",
+      "document_type": "quote",
+      "page_size": "Legal",
+      "layout": {
+        "header": "split_band",
+        "meta": "single_row",
+        "party": "boxed_pair",
+        "table": "boxed_outer",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "eu",
+        "money": "sym"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t047",
+      "signature": "6f6c1045622a",
+      "document_type": "statement",
+      "page_size": "Letter",
+      "layout": {
+        "header": "title_top_left",
+        "meta": "right_box",
+        "party": "boxed_pair",
+        "table": "header_fill",
+        "columns": [
+          "code",
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "eu",
+        "money": "plain"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t048",
+      "signature": "b28a822c0cd2",
+      "document_type": "remittance_advice",
+      "page_size": "A4",
+      "layout": {
+        "header": "logo_left_title_right",
+        "meta": "inline_lines",
+        "party": "boxed_pair",
+        "table": "zebra",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "iso",
+        "money": "code"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t049",
+      "signature": "28d791781579",
+      "document_type": "expense_claim",
+      "page_size": "Letter",
+      "layout": {
+        "header": "title_top_left",
+        "meta": "ruled_kv",
+        "party": "bill_to_only",
+        "table": "double_rule",
+        "columns": [
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "dot",
+        "money": "sym"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t050",
+      "signature": "b3bdc77c229f",
+      "document_type": "utility_bill",
+      "page_size": "A4",
+      "layout": {
+        "header": "sidebar",
+        "meta": "inline_lines",
+        "party": "stacked",
+        "table": "full_grid",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "eu",
+        "money": "code"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t051",
+      "signature": "4bab1de3172b",
+      "document_type": "invoice",
+      "page_size": "A4",
+      "layout": {
+        "header": "split_band",
+        "meta": "single_row",
+        "party": "stacked",
+        "table": "zebra",
+        "columns": [
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "inline_row",
+        "date": "long",
+        "money": "code"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t052",
+      "signature": "44640a219c68",
+      "document_type": "purchase_order",
+      "page_size": "A4",
+      "layout": {
+        "header": "split_band",
+        "meta": "right_box",
+        "party": "bill_to_only",
+        "table": "double_rule",
+        "columns": [
+          "code",
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "eu",
+        "money": "sym"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t053",
+      "signature": "266374982f52",
+      "document_type": "receipt",
+      "page_size": "A4",
+      "layout": {
+        "header": "split_band",
+        "meta": "ruled_kv",
+        "party": "stacked",
+        "table": "zebra",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "us",
+        "money": "eu"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t054",
+      "signature": "5e26c2688cd3",
+      "document_type": "delivery_note",
+      "page_size": "A4",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "ruled_kv",
+        "party": "side_by_side",
+        "table": "no_lines",
+        "columns": [
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "inline_row",
+        "date": "dot",
+        "money": "sym"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t055",
+      "signature": "5bffd50951ca",
+      "document_type": "credit_note",
+      "page_size": "Legal",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "single_row",
+        "party": "stacked",
+        "table": "double_rule",
+        "columns": [
+          "code",
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "inline_row",
+        "date": "eu",
+        "money": "plain"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t056",
+      "signature": "44cbd3bb9d75",
+      "document_type": "quote",
+      "page_size": "Letter",
+      "layout": {
+        "header": "sidebar",
+        "meta": "ruled_kv",
+        "party": "side_by_side",
+        "table": "h_rules",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "us",
+        "money": "eu"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t057",
+      "signature": "9b973254ad19",
+      "document_type": "statement",
+      "page_size": "A5",
+      "layout": {
+        "header": "title_top_left",
+        "meta": "grid_2col",
+        "party": "stacked",
+        "table": "h_rules",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "short",
+        "money": "eu"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t058",
+      "signature": "0d84aae68914",
+      "document_type": "remittance_advice",
+      "page_size": "Legal",
+      "layout": {
+        "header": "title_top_left",
+        "meta": "right_box",
+        "party": "boxed_pair",
+        "table": "zebra",
+        "columns": [
+          "code",
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "eu",
+        "money": "sym"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t059",
+      "signature": "390d1fa36f7b",
+      "document_type": "expense_claim",
+      "page_size": "A4",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "single_row",
+        "party": "boxed_pair",
+        "table": "full_grid",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "dmy",
+        "money": "eu"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t060",
+      "signature": "807b1d81d27c",
+      "document_type": "utility_bill",
+      "page_size": "A5",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "single_row",
+        "party": "boxed_pair",
+        "table": "h_rules",
+        "columns": [
+          "qty",
+          "description",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "dot",
+        "money": "plain"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t061",
+      "signature": "291c316bf40b",
+      "document_type": "invoice",
+      "page_size": "A4",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "right_box",
+        "party": "boxed_pair",
+        "table": "zebra",
+        "columns": [
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "dmy",
+        "money": "plain"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t062",
+      "signature": "c0870ecd2adf",
+      "document_type": "purchase_order",
+      "page_size": "A4",
+      "layout": {
+        "header": "split_band",
+        "meta": "inline_lines",
+        "party": "boxed_pair",
+        "table": "boxed_outer",
+        "columns": [
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "iso",
+        "money": "sym"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t063",
+      "signature": "f08ddc02e311",
+      "document_type": "receipt",
+      "page_size": "Legal",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "grid_2col",
+        "party": "stacked",
+        "table": "no_lines",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "us",
+        "money": "eu"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t064",
+      "signature": "7efc26596a49",
+      "document_type": "delivery_note",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "sidebar",
+        "meta": "stacked_boxes",
+        "party": "stacked",
+        "table": "no_lines",
+        "columns": [
+          "qty",
+          "description",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "dmy",
+        "money": "eu"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t065",
+      "signature": "6364882f26e3",
+      "document_type": "credit_note",
+      "page_size": "Legal",
+      "layout": {
+        "header": "sidebar",
+        "meta": "ruled_kv",
+        "party": "side_by_side",
+        "table": "double_rule",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "short",
+        "money": "sym"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t066",
+      "signature": "365830540e44",
+      "document_type": "quote",
+      "page_size": "Letter",
+      "layout": {
+        "header": "logo_left_title_right",
+        "meta": "stacked_boxes",
+        "party": "stacked",
+        "table": "double_rule",
+        "columns": [
+          "code",
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "us",
+        "money": "eu"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t067",
+      "signature": "a2dfa162513c",
+      "document_type": "statement",
+      "page_size": "A4",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "single_row",
+        "party": "bill_to_only",
+        "table": "boxed_outer",
+        "columns": [
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "long",
+        "money": "sym"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t068",
+      "signature": "278bcef051a7",
+      "document_type": "remittance_advice",
+      "page_size": "Letter",
+      "layout": {
+        "header": "logo_left_title_right",
+        "meta": "right_box",
+        "party": "bill_to_only",
+        "table": "header_fill",
+        "columns": [
+          "qty",
+          "description",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "long",
+        "money": "sym"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t069",
+      "signature": "c58478c0fd47",
+      "document_type": "expense_claim",
+      "page_size": "Legal",
+      "layout": {
+        "header": "minimal_rule",
+        "meta": "stacked_boxes",
+        "party": "boxed_pair",
+        "table": "header_fill",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "dmy",
+        "money": "code"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t070",
+      "signature": "971756c4f0fc",
+      "document_type": "utility_bill",
+      "page_size": "A5",
+      "layout": {
+        "header": "logo_left_title_right",
+        "meta": "stacked_boxes",
+        "party": "boxed_pair",
+        "table": "h_rules",
+        "columns": [
+          "code",
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "dmy",
+        "money": "sym"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t071",
+      "signature": "bf56081b4b59",
+      "document_type": "invoice",
+      "page_size": "Letter",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "ruled_kv",
+        "party": "side_by_side",
+        "table": "no_lines",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "short",
+        "money": "code"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t072",
+      "signature": "aff995ae7163",
+      "document_type": "purchase_order",
+      "page_size": "A5",
+      "layout": {
+        "header": "split_band",
+        "meta": "stacked_boxes",
+        "party": "side_by_side",
+        "table": "boxed_outer",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "iso",
+        "money": "eu"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t073",
+      "signature": "a6f266a3a5cd",
+      "document_type": "receipt",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "split_band",
+        "meta": "stacked_boxes",
+        "party": "bill_to_only",
+        "table": "full_grid",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "short",
+        "money": "plain"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t074",
+      "signature": "c34be38fffce",
+      "document_type": "delivery_note",
+      "page_size": "Legal",
+      "layout": {
+        "header": "logo_left_title_right",
+        "meta": "single_row",
+        "party": "bill_to_only",
+        "table": "double_rule",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "us",
+        "money": "sym"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t075",
+      "signature": "c61e1947f49c",
+      "document_type": "credit_note",
+      "page_size": "Letter",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "right_box",
+        "party": "stacked",
+        "table": "full_grid",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "dot",
+        "money": "sym"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t076",
+      "signature": "295e9c5623eb",
+      "document_type": "quote",
+      "page_size": "A4",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "grid_2col",
+        "party": "stacked",
+        "table": "no_lines",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "dmy",
+        "money": "sym"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t077",
+      "signature": "cb7121918711",
+      "document_type": "statement",
+      "page_size": "A5",
+      "layout": {
+        "header": "split_band",
+        "meta": "single_row",
+        "party": "stacked",
+        "table": "no_lines",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "iso",
+        "money": "sym"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t078",
+      "signature": "6ad3b17e0480",
+      "document_type": "remittance_advice",
+      "page_size": "A4",
+      "layout": {
+        "header": "logo_left_title_right",
+        "meta": "inline_lines",
+        "party": "side_by_side",
+        "table": "double_rule",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "dot",
+        "money": "plain"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t079",
+      "signature": "3ebe0d8d7b9b",
+      "document_type": "expense_claim",
+      "page_size": "A5",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "grid_2col",
+        "party": "boxed_pair",
+        "table": "header_fill",
+        "columns": [
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "dot",
+        "money": "sym"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t080",
+      "signature": "20b4805ea771",
+      "document_type": "utility_bill",
+      "page_size": "A4",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "ruled_kv",
+        "party": "side_by_side",
+        "table": "zebra",
+        "columns": [
+          "description",
+          "code",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "short",
+        "money": "sym"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t081",
+      "signature": "76f187c19e71",
+      "document_type": "invoice",
+      "page_size": "A4",
+      "layout": {
+        "header": "minimal_rule",
+        "meta": "single_row",
+        "party": "boxed_pair",
+        "table": "header_fill",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "dmy",
+        "money": "plain"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t082",
+      "signature": "f2daed62dfe6",
+      "document_type": "purchase_order",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "sidebar",
+        "meta": "inline_lines",
+        "party": "side_by_side",
+        "table": "no_lines",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "dot",
+        "money": "sym"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t083",
+      "signature": "96822be55d9e",
+      "document_type": "receipt",
+      "page_size": "Legal",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "right_box",
+        "party": "boxed_pair",
+        "table": "boxed_outer",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "eu",
+        "money": "code"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t084",
+      "signature": "a581f2feaca4",
+      "document_type": "delivery_note",
+      "page_size": "Letter",
+      "layout": {
+        "header": "minimal_rule",
+        "meta": "right_box",
+        "party": "side_by_side",
+        "table": "header_fill",
+        "columns": [
+          "description",
+          "code",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "short",
+        "money": "code"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t085",
+      "signature": "86f462ed4031",
+      "document_type": "credit_note",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "logo_left_title_right",
+        "meta": "single_row",
+        "party": "boxed_pair",
+        "table": "h_rules",
+        "columns": [
+          "qty",
+          "description",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "long",
+        "money": "eu"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t086",
+      "signature": "4461b1ebb3a0",
+      "document_type": "quote",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "ruled_kv",
+        "party": "bill_to_only",
+        "table": "no_lines",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "dot",
+        "money": "code"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t087",
+      "signature": "2610e9e57f30",
+      "document_type": "statement",
+      "page_size": "A4",
+      "layout": {
+        "header": "sidebar",
+        "meta": "grid_2col",
+        "party": "bill_to_only",
+        "table": "header_fill",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "dot",
+        "money": "plain"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t088",
+      "signature": "1887b055bec0",
+      "document_type": "remittance_advice",
+      "page_size": "A5",
+      "layout": {
+        "header": "split_band",
+        "meta": "stacked_boxes",
+        "party": "stacked",
+        "table": "full_grid",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "dmy",
+        "money": "sym"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t089",
+      "signature": "54d3b0228fe3",
+      "document_type": "expense_claim",
+      "page_size": "Letter",
+      "layout": {
+        "header": "split_band",
+        "meta": "stacked_boxes",
+        "party": "boxed_pair",
+        "table": "h_rules",
+        "columns": [
+          "qty",
+          "description",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_table",
+        "date": "long",
+        "money": "sym"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t090",
+      "signature": "2aaf9f692dd1",
+      "document_type": "utility_bill",
+      "page_size": "A4",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "right_box",
+        "party": "side_by_side",
+        "table": "h_rules",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "inline_row",
+        "date": "dot",
+        "money": "plain"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t091",
+      "signature": "750d5fb2f378",
+      "document_type": "invoice",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "title_top_left",
+        "meta": "stacked_boxes",
+        "party": "stacked",
+        "table": "no_lines",
+        "columns": [
+          "code",
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "dot",
+        "money": "sym"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t092",
+      "signature": "66ad1839403d",
+      "document_type": "purchase_order",
+      "page_size": "Letter",
+      "layout": {
+        "header": "logo_left_title_right",
+        "meta": "ruled_kv",
+        "party": "side_by_side",
+        "table": "h_rules",
+        "columns": [
+          "description",
+          "unit_price",
+          "qty",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "dot",
+        "money": "code"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t093",
+      "signature": "4392022640be",
+      "document_type": "receipt",
+      "page_size": "A4",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "single_row",
+        "party": "stacked",
+        "table": "full_grid",
+        "columns": [
+          "description",
+          "code",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "inline_row",
+        "date": "short",
+        "money": "plain"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t094",
+      "signature": "78e259d22f75",
+      "document_type": "delivery_note",
+      "page_size": "Legal",
+      "layout": {
+        "header": "minimal_rule",
+        "meta": "ruled_kv",
+        "party": "boxed_pair",
+        "table": "h_rules",
+        "columns": [
+          "#",
+          "description",
+          "qty",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "dot",
+        "money": "code"
+      },
+      "distortion": "logo_only"
+    },
+    {
+      "id": "vt-t095",
+      "signature": "58e3a2e37fa0",
+      "document_type": "credit_note",
+      "page_size": "Letter",
+      "layout": {
+        "header": "title_top_left",
+        "meta": "single_row",
+        "party": "bill_to_only",
+        "table": "double_rule",
+        "columns": [
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "long",
+        "money": "eu"
+      },
+      "distortion": "rotation"
+    },
+    {
+      "id": "vt-t096",
+      "signature": "95917c928996",
+      "document_type": "quote",
+      "page_size": "A4-landscape",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "stacked_boxes",
+        "party": "stacked",
+        "table": "no_lines",
+        "columns": [
+          "code",
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "left_stack",
+        "date": "dot",
+        "money": "plain"
+      },
+      "distortion": "handwriting"
+    },
+    {
+      "id": "vt-t097",
+      "signature": "0044cca77512",
+      "document_type": "statement",
+      "page_size": "Letter",
+      "layout": {
+        "header": "minimal_rule",
+        "meta": "inline_lines",
+        "party": "stacked",
+        "table": "double_rule",
+        "columns": [
+          "code",
+          "description",
+          "qty",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "right_stack",
+        "date": "us",
+        "money": "eu"
+      },
+      "distortion": "stamp"
+    },
+    {
+      "id": "vt-t098",
+      "signature": "4a0023f8ec7f",
+      "document_type": "remittance_advice",
+      "page_size": "A5",
+      "layout": {
+        "header": "logo_left_title_right",
+        "meta": "inline_lines",
+        "party": "stacked",
+        "table": "full_grid",
+        "columns": [
+          "qty",
+          "description",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "eu",
+        "money": "eu"
+      },
+      "distortion": "scan_damage"
+    },
+    {
+      "id": "vt-t099",
+      "signature": "1ed55eb56f84",
+      "document_type": "expense_claim",
+      "page_size": "A4",
+      "layout": {
+        "header": "boxed_header",
+        "meta": "ruled_kv",
+        "party": "boxed_pair",
+        "table": "double_rule",
+        "columns": [
+          "qty",
+          "description",
+          "unit_price",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "short",
+        "money": "sym"
+      },
+      "distortion": "fine_print"
+    },
+    {
+      "id": "vt-t100",
+      "signature": "0d05fb48f536",
+      "document_type": "utility_bill",
+      "page_size": "A5",
+      "layout": {
+        "header": "centered_banner",
+        "meta": "single_row",
+        "party": "side_by_side",
+        "table": "zebra",
+        "columns": [
+          "code",
+          "description",
+          "amount"
+        ],
+        "totals": "boxed_panel",
+        "date": "dot",
+        "money": "sym"
+      },
+      "distortion": "logo_only"
+    }
+  ]
+}
