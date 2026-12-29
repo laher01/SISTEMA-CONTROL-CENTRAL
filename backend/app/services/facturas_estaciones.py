@@ -16,6 +16,38 @@ def _monto(texto: str) -> Decimal | None:
         return None
 
 
+def _total_bizlinks_invertido(texto: str) -> dict[str, tuple[str, str]]:
+    """Lee la fila fiscal invertida de PDF nativo Bizlinks, sin inferir importes."""
+    if not re.search(r"\bPowered by Bizlinks\b", texto, re.I):
+        return {}
+    # El encabezado fragmentado acredita factura, no voucher/guía/cotización.
+    if not re.search(
+        r"(?im)^R\.U\.C\.[ \t]*\nELECTR[ÓO]NICA[ \t]*\n"
+        r"\d{11}[ \t]*\nFACTURA[ \t]*\nF\d{3}-\d+[ \t]*$",
+        texto,
+    ):
+        return {}
+    # Las columnas de moneda pueden estar separadas. Aceptar solo soles explícitos
+    # sin indicios de moneda extranjera, y una única etiqueta del total fiscal.
+    if not re.search(r"(?m)^[ \t]*S/\.?[ \t]*$", texto) or re.search(
+        r"\b(?:USD|US\$|D[ÓO]LARES)\b|\$", texto, re.I
+    ):
+        return {}
+    if len(re.findall(r"IMPORTE[ \t]+TOTAL\b", texto, re.I)) != 1:
+        return {}
+    fila = re.search(
+        r"(?im)^[ \t]*((?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2})"
+        r"[ \t]*IMPORTE[ \t]+TOTAL[ \t]*:?[ \t]*$",
+        texto,
+    )
+    if fila and (total := _monto(fila.group(1))) is not None:
+        return {
+            "importe_total": (str(total), fila.group(0)),
+            "moneda": ("PEN", "S/ (moneda explícita en columnas de totales)"),
+        }
+    return {}
+
+
 def extraer_factura_estacion(texto: str) -> dict[str, tuple[str, str]]:
     """Devuelve únicamente campos apoyados por etiquetas inequívocas."""
     normal = texto.upper()
@@ -27,7 +59,7 @@ def extraer_factura_estacion(texto: str) -> dict[str, tuple[str, str]]:
         and "FACTURA" in normal
     )
     if not (escorpio or jabsa or bizlinks):
-        return {}
+        return _total_bizlinks_invertido(texto)
     campos: dict[str, tuple[str, str]] = {}
     compacto = " ".join(texto.split())
     numero = re.search(
@@ -67,6 +99,8 @@ def extraer_factura_estacion(texto: str) -> dict[str, tuple[str, str]]:
             if total is not None:
                 campos["importe_total"] = (str(total), total_bizlinks.group(0))
                 campos["moneda"] = ("PEN", total_bizlinks.group(0))
+        if "importe_total" not in campos:
+            campos.update(_total_bizlinks_invertido(texto))
         return campos
 
     if escorpio:
