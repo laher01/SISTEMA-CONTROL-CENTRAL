@@ -121,3 +121,59 @@ cuentas, ficheros PDF, autenticación o datos de tenants. Pendiente
 ejecutar un piloto real de proveedor con datos sintéticos y autorización,
 y evaluar acciones de escritura con previsualización, autorización propia,
 idempotencia, auditoría, restauración y pruebas (no implementadas aquí).
+
+## Cierre C → T: control de consumo y piloto aislado
+
+Sin configurar ni llamar a un proveedor real, el piloto sintético reproduce
+tres casos: conversación, seguimiento y propuesta de consulta supervisada
+de pendientes. No requiere PostgreSQL, no lee facturas ni obtiene información
+de tenants. No ejecuta herramientas. Desde `backend`:
+
+```sh
+uv run python -m scripts.piloto_nexus
+```
+
+Para el piloto REAL debe existir un proyecto de API con credenciales y un
+modelo contratado, presupuesto propio y autorización expresamente confirmada.
+Configurar URL HTTPS, modelo y token mediante el entorno protegido, nunca en
+Git, texto de chat o argumentos de comandos. Con `FC_NEXUS_LLM_PERMITIR_TEXTO=true`:
+
+```sh
+uv run python -m scripts.piloto_nexus --real --confirmar-costo
+```
+
+Máximo tres intentos de consultas sintéticas fijas, máximo 256 tokens de salida
+y 8.000 bytes JSON por intento. No reintenta automáticamente ni registra
+respuestas del proveedor o credenciales. Reporta acción, duración y contadores
+de uso declarados; la valoración semántica con proveedor real sigue pendiente.
+
+### Límites del runtime
+
+| Variable | Predeterminado | Función |
+|---|---:|---|
+| `FC_NEXUS_LLM_MAX_INTENTOS_DIA` | 100 | Intentos totales por instalación y día UTC |
+| `FC_NEXUS_LLM_MAX_INTENTOS_TENANT_DIA` | 20 | Intentos por tenant y día UTC |
+| `FC_NEXUS_LLM_MAX_INPUT_BYTES` | 16000 | Tamaño máximo real JSON, techo interno 32000 |
+| `FC_NEXUS_LLM_MAX_OUTPUT_TOKENS` | 600 | Tope solicitado al proveedor, techo interno 1200 |
+
+Cero en cualquiera de las cuotas de intentos deshabilita el motor externo;
+los especialistas locales siguen funcionando. El historial externo solo
+reutiliza hasta seis mensajes y se recorta por antigüedad para respetar el
+límite del JSON, sin truncar la consulta actual. Se conservan consentimiento
+doble, HTTPS, no redirecciones y catálogo cerrado de herramientas.
+
+PostgreSQL reserva un evento `NEXUS_LLM_INTENTO` en la auditoría existente
+en una transacción independiente y serializada por candado dedicado. La reserva
+se confirma antes de la llamada, de modo que errores, timeouts o caídas también
+consumen el intento; no se guarda texto ni identidad del proveedor. Las
+consultas locales y las bloqueadas antes de reservar no gastan intentos.
+SQLite se usa para pruebas secuenciales; la prueba concurrente exige PostgreSQL
+y se ejecuta en CI. No se incorporan migraciones adicionales.
+
+Los límites controlan volumen y tamaño; no constituyen un tope monetario
+contractual. Los bytes no son tokens y los contadores devueltos por un proveedor
+pueden estar ausentes. El presupuesto, precio y facturación del proyecto externo
+deben verificarse por separado antes de usar una clave real. No se envían datos
+tributarios al proveedor durante el piloto. La configuración inicial es por
+entorno del administrador de plataforma, todavía no un editor de credenciales
+desde la interfaz ni un selector libre de proveedor por tenant.

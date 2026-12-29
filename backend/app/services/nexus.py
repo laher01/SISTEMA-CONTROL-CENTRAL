@@ -3,6 +3,7 @@ import re
 import urllib.error
 import urllib.request
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -28,6 +29,7 @@ from app.services.nexus_context import (
 )
 from app.services.nexus_items import consulta_items_solicitada, responder_items
 from app.services.nexus_knowledge import recuperar_conocimiento
+from app.services.nexus_limites import disponible, reservar_intento
 
 
 @dataclass(frozen=True)
@@ -200,7 +202,7 @@ def responder(
             )
 
     fallo_llm = False
-    if settings.nexus_llm_url and settings.nexus_llm_permitir_texto and permitir_ia_externa:
+    if disponible(settings) and permitir_ia_externa:
         if re.search(
             r"\b(clave|contrasena|password|token|secreto|cci|dni|cuenta bancaria)\b",
             normalizado,
@@ -219,6 +221,17 @@ def responder(
                 texto,
                 historial or [],
                 memoria,
+                autorizar=lambda entrada, salida: reservar_intento(
+                    session, settings, auth, entrada, salida
+                ),
+            )
+        except LimiteNexus:
+            return NexusChatOut(
+                respuesta="No se puede reservar consumo externo en este momento. "
+                "Puedo seguir ayudándote con las consultas locales de FACT CENTRAL.",
+                accion="LIMITE_MOTOR_EXTERNO",
+                motor="CONVERSACIONAL_LOCAL",
+                seccion=contexto.seccion,
             )
         except (urllib.error.URLError, TimeoutError, ValueError, OSError):
             fallo_llm = True
@@ -228,7 +241,7 @@ def responder(
         texto,
         conocimiento,
         fuentes_conocimiento,
-        requiere_llm=not bool(settings.nexus_llm_url and settings.nexus_llm_permitir_texto),
+        requiere_llm=not disponible(settings),
         fallo_llm=fallo_llm,
     )
 
@@ -369,19 +382,26 @@ def _responder_contextual(
     )
 
 
+class LimiteNexus(Exception):
+    """No se autorizó el envío por los límites configurados."""
+
+
 def _responder_llm(
     settings: Settings,
     contexto: ContextoNexus,
     consulta: str,
     historial: list[NexusMensajeHistorial],
     memoria: dict[str, object],
+    *,
+    autorizar: Callable[[int, int], bool],
+    transporte: Callable[..., dict[str, object]] | None = None,
 ) -> NexusChatOut:
     assert settings.nexus_llm_url is not None
     url = urlsplit(settings.nexus_llm_url)
     if url.scheme != "https" or not url.hostname or url.username or url.password:
         raise ValueError("El proveedor conversacional requiere HTTPS")
-    limite = max(1, settings.nexus_history_messages)
-    historial_reciente = historial[-limite:]
+    limite = max(0, min(6, settings.nexus_history_messages))
+    historial_reciente = historial[-limite:] if limite else []
 
     sistema = (
         "Eres NEXUS, asistente conversacional de FACT CENTRAL. Responde en español natural. "
@@ -405,18 +425,32 @@ def _responder_llm(
         )
     mensajes.append({"role": "user", "content": consulta})
 
-    datos = _http_json(
+    max_salida = max(64, min(1200, settings.nexus_llm_max_output_tokens))
+    max_entrada = max(1, min(32000, settings.nexus_llm_max_input_bytes))
+    payload: dict[str, object] = {
+        "model": settings.nexus_llm_model or "default",
+        "messages": mensajes,
+        "max_completion_tokens": max_salida,
+    }
+
+    def tamano() -> int:
+        # Mismo serializador que el transporte; contabiliza también caracteres escapados.
+        return len(json.dumps(payload).encode("utf-8"))
+
+    # Recorta primero los turnos más antiguos. Nunca corta la petición actual.
+    while len(mensajes) > 2 and tamano() > max_entrada:
+        mensajes.pop(1)
+    if tamano() > max_entrada or not autorizar(tamano(), max_salida):
+        raise LimiteNexus()
+    datos = (transporte or _http_json)(
         settings.nexus_llm_url,
         method="POST",
         token=settings.nexus_llm_token,
         timeout=max(1, min(60, settings.nexus_llm_timeout_seconds)),
         sin_redirecciones=True,
-        payload={
-            "model": settings.nexus_llm_model or "default",
-            "messages": mensajes,
-            "max_completion_tokens": max(64, min(1200, settings.nexus_llm_max_output_tokens)),
-        },
+        payload=payload,
     )
+    uso = _uso_llm(datos)
     respuesta = _texto_llm(datos)
     if not respuesta:
         raise ValueError("El motor conversacional no devolvió texto")
@@ -431,6 +465,8 @@ def _responder_llm(
             if isinstance(herramienta, str) and set(propuesta) == {"herramienta"}:
                 plan = proponer(herramienta, memoria, contexto.seccion, llm=True)
                 if plan:
+                    if uso:
+                        plan.datos["uso_llm"] = uso
                     return plan
             # No se muestra una instrucción JSON no reconocida como acción realizada.
             respuesta = "No puedo ejecutar esa acción. ¿Qué consulta de lectura necesitas?"
@@ -438,16 +474,30 @@ def _responder_llm(
         respuesta=respuesta[:4000],
         accion="RESPUESTA_CONTEXTUAL",
         datos={
+            **({"uso_llm": uso} if uso else {}),
             "contexto": {
                 "seccion": contexto.seccion,
                 "ruta": contexto.ruta,
                 "advertencias": contexto.advertencias,
-            }
+            },
         },
         llm_usado=True,
         motor="LLM_CONTEXTUAL",
         seccion=contexto.seccion,
     )
+
+
+def _uso_llm(datos: dict[str, object]) -> dict[str, int]:
+    """Solo contadores declarados por el proveedor; nunca se presumen tokens reales."""
+    uso = datos.get("usage")
+    if not isinstance(uso, dict):
+        return {}
+    salida: dict[str, int] = {}
+    for clave in ("prompt_tokens", "completion_tokens", "total_tokens"):
+        valor = uso.get(clave)
+        if type(valor) is int and 0 <= valor <= 10_000_000:
+            salida[clave] = valor
+    return salida
 
 
 def _texto_llm(datos: dict[str, object]) -> str | None:

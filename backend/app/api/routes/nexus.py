@@ -5,6 +5,7 @@ from app.schemas import NexusChatIn, NexusChatOut, NexusEstadoOut, NexusMensajeH
 from app.services import auditoria
 from app.services.nexus import responder
 from app.services.nexus_agente import TEMAS
+from app.services.nexus_limites import disponible
 from app.services.nexus_memoria import cargar
 
 router = APIRouter(prefix="/nexus", tags=["nexus"])
@@ -18,7 +19,7 @@ def estado(settings: SettingsDep, auth: OperativeAuthDep) -> NexusEstadoOut:
         asistente_activo=True,
         consulta_ruc_externa=bool(settings.nexus_ruc_url_template),
         busqueda_internet=bool(settings.nexus_search_url),
-        motor_conversacional=bool(settings.nexus_llm_url and settings.nexus_llm_permitir_texto),
+        motor_conversacional=disponible(settings),
         knowledge_base=knowledge_disponible(settings, rol=str(auth.rol)),
         fuente_oficial_preferida="SUNAT",
     )
@@ -33,9 +34,7 @@ def chat(
 ) -> NexusChatOut:
     memoria = cargar(session, auth, datos.conversacion_id)
     estado_memoria = dict(memoria.estado)
-    permiso = bool(
-        settings.nexus_llm_url and settings.nexus_llm_permitir_texto and datos.permitir_ia_externa
-    )
+    permiso = bool(disponible(settings) and datos.permitir_ia_externa)
     # Historial externo solo bajo consentimiento y solo turnos conversacionales
     # registrados por el servidor. No se copian respuestas de especialistas.
     historial: list[NexusMensajeHistorial] = []
@@ -87,6 +86,7 @@ def chat(
             "seccion": respuesta.seccion,
             "internet_usado": respuesta.internet_usado,
             "llm_usado": respuesta.llm_usado,
+            "uso_llm": respuesta.datos.get("uso_llm"),
         },
     )
     session.commit()

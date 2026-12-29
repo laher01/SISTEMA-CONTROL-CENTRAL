@@ -107,6 +107,11 @@ def previa(
         "conversemos",
         "puedo hablar contigo",
         "podemos hablar nexus",
+        "puedes hablar conmigo",
+        "podemos seguir conversando",
+        "quisiera hablar contigo",
+        "podemos continuar hablando",
+        "quiero conversar un momento",
         "quiero conversar contigo",
         "estas ahi",
         "me escuchas",
@@ -129,6 +134,14 @@ def previa(
         "quien eres",
         "que es nexus",
     }:
+        if auth.rol == RolMiembro.SECRETARIA:
+            return local(
+                "Puedo conversar contigo y explicar cómo funciona FACT CENTRAL y su "
+                "aprendizaje documental. Para acceder a expedientes, registros o cifras, "
+                "utiliza los módulos habilitados para tu rol de Secretaría. "
+                "No ejecutaré modificaciones ni ampliaré tus permisos.",
+                "CAPACIDADES",
+            )
         return local(
             "Puedo consultar compras del mes, explicar tu pantalla, revisar faltantes de "
             "expedientes, buscar RUC e ítems, y revisar documentos pendientes con tu "
