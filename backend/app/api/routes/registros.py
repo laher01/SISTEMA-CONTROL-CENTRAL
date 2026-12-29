@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
 from pypdf.errors import PdfReadError
 from sqlalchemy import case, func, select
@@ -25,6 +25,7 @@ from app.services.filtro_importes import LimiteImporte, filtrar_importes
 from app.services.orden_listados import DireccionListado, OrdenListado, ordenar_listado
 from app.services.permisos import PERMISO_ELIMINAR_REGISTROS, permiso_habilitado
 from app.services.sunat_observaciones import resumir_observaciones_sunat
+from app.services.sunat_requerimiento import analizar_requerimiento
 
 router = APIRouter(prefix="/registros", tags=["registros"])
 
@@ -448,26 +449,72 @@ def revisar_observaciones_sunat(
     archivo: Annotated[UploadFile, File()],
 ) -> dict[str, object]:
     """Resume el PDF aportado por el operador sin guardar ni modificar registros."""
-    if auth.rol not in (
-        RolMiembro.ADMINISTRADOR,
-        RolMiembro.SECRETARIA,
-        RolMiembro.GERENTE,
-    ):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Consulta no autorizada")
-    if auth.rol == RolMiembro.SECRETARIA:
-        permiso = session.scalar(
-            select(PermisoConfigurado).where(
-                PermisoConfigurado.tenant_id == tenant_id,
-                PermisoConfigurado.rol == RolMiembro.SECRETARIA,
-                PermisoConfigurado.permiso == "SECRETARIA_MENU_REGISTROS",
-            )
-        )
-        if permiso is not None and not permiso.habilitado:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Módulo desactivado para Secretaría")
+    _autorizar_consulta_sunat(session, tenant_id, auth)
     contenido = archivo.file.read(20 * 1024 * 1024 + 1)
     try:
         return resumir_observaciones_sunat(contenido)
     except (ValueError, PdfReadError, OSError) as exc:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "No se pudo leer el anexo de observaciones"
+        ) from exc
+
+
+def _autorizar_consulta_sunat(
+    session: SessionDep,
+    tenant_id: TenantDep,
+    auth: OperativeAuthDep,
+    *,
+    contrastar: bool = False,
+) -> None:
+    if auth.tenant_id != tenant_id or auth.rol not in (
+        RolMiembro.ADMINISTRADOR,
+        RolMiembro.SECRETARIA,
+        RolMiembro.GERENTE,
+    ):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Consulta no autorizada")
+    if auth.rol == RolMiembro.SECRETARIA:
+        permisos = session.scalars(
+            select(PermisoConfigurado).where(
+                PermisoConfigurado.tenant_id == tenant_id,
+                PermisoConfigurado.rol == RolMiembro.SECRETARIA,
+                PermisoConfigurado.permiso.in_(
+                    ["SECRETARIA_MENU_REGISTROS", "SECRETARIA_MENU_DOCUMENTOS"]
+                    if contrastar
+                    else ["SECRETARIA_MENU_REGISTROS"]
+                ),
+            )
+        )
+        if any(not permiso.habilitado for permiso in permisos):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Módulo desactivado para Secretaría")
+
+
+@router.post("/sunat/requerimiento")
+def revisar_requerimiento_sunat(
+    session: SessionDep,
+    tenant_id: TenantDep,
+    auth: OperativeAuthDep,
+    archivo: Annotated[UploadFile, File()],
+    ruc_receptor: Annotated[str | None, Form(max_length=11)] = None,
+    confirmados: Annotated[str, Form(max_length=500)] = "",
+    huella_confirmada: Annotated[str | None, Form(max_length=64)] = None,
+) -> dict[str, object]:
+    """Extrae solicitudes explícitas y contrasta archivos solo tras confirmación."""
+    _autorizar_consulta_sunat(session, tenant_id, auth, contrastar=bool(confirmados))
+    seleccion = set(confirmados.split(",")) if confirmados else set()
+    contenido = archivo.file.read(20 * 1024 * 1024 + 1)
+    try:
+        return analizar_requerimiento(
+            session,
+            auth,
+            contenido,
+            ruc_receptor=ruc_receptor,
+            confirmados=seleccion,
+            huella_confirmada=huella_confirmada,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Consulta no autorizada") from exc
+    except (ValueError, PdfReadError, OSError) as exc:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "PDF o confirmación inválidos. Vuelve a leer el original y verifica el alcance.",
         ) from exc
