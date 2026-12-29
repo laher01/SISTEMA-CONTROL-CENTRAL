@@ -69,7 +69,7 @@ class TestBizlinksTotalInvertido(unittest.TestCase):
                 50,
                 lambda: {"texto": "corregido"},
             )
-            assert VERSION_CACHE != antiguo
+            assert antiguo != VERSION_CACHE
             assert resultado["texto"] == "corregido"
             assert anterior.exists()
             otro = procesar_con_cache(
