@@ -1,0 +1,123 @@
+# NEXUS IA — auditoría y evolución H3 (R → C → T)
+
+**Proyecto:** FACT CENTRAL · laher01/SISTEMA-CONTROL-CENTRAL.
+**Base de trabajo:** main d83f0dc7be58a938be4e146eda7932da62b61718
+(PR #546). No integrar ni desplegar en esta fase.
+
+## Hallazgos
+
+- La entrada «PODEMOS HABLAR» no coincidía con los saludos exactos; la
+  respuesta de reserva resumía compras, estados y documentación de la pantalla.
+  Confundía una petición social con una consulta de datos.
+- El proveedor LLM era opcional. La URL configurada ocasionaba el envío de
+  contexto operativo, fragmentos de documentación y un historial suministrado
+  por el navegador. No existía memoria server-side para este diálogo.
+- Los especialistas de expedientes, compras, ítems, RUC y pantalla ya existen.
+  Los módulos de fórmulas y propuestas de pago tienen sus propios contratos:
+  no duplicarlos ni ejecutarlos a través del nuevo diálogo.
+- PR #546 integra perfiles estructurales y evidencias de aprendizaje por tenant.
+  NEXUS consulta el estado del banco existente; no añade otro extractor, no
+  modifica plantillas OCR, ni cambia confirmaciones y umbrales de aprendizaje.
+- Issue #302 H3 y #229, más la frontera IA/OCR del H1/H2, orientan este trabajo.
+  H4 (alertas) y H5 (integración GitHub y despliegue supervisado) requieren
+  sus propios criterios y autorización. Etapa 7 comercial queda fuera.
+
+## Arquitectura aplicada en la rama
+
+1. Reconocer saludos, conversación, agradecimientos, capacidades, recuerdo y
+   confirmación/cancelación antes de consultar datos de la pantalla.
+2. Reutilizar especialistas determinísticos y separar preguntas no reconocidas:
+   solicitar aclaración en vez de mostrar montos o fuentes irrelevantes.
+3. Memoria autenticada en tabla independiente `conversaciones_nexus`
+   (migración aditiva 0056, reversible). UUID generado por el servidor,
+   tenant + cuenta + rol + miembro/usuario/gestor efectivos. Se conserva tema,
+   referencia del último expediente autorizado, y propuesta pendiente.
+   Se revalida el expediente y el ámbito al ejecutar. El frontend guarda
+   únicamente el UUID en sessionStorage por actor; no guarda el texto
+   ni el consentimiento externo. El cambio de rol remonta el componente.
+4. Vencimiento por dos horas de inactividad; las conversaciones vencidas no
+   se recuperan y se limpian con la próxima consulta NEXUS del tenant.
+   Una propuesta expira a los cinco minutos y se consume o cancela ante
+   la siguiente interacción. «Nueva conversación» vacía el estado.
+   El historial externo opcional tiene un máximo de seis mensajes de hasta
+   2.000 caracteres cada uno, únicamente de los turnos con proveedor y
+   consentimiento. Al retirar consentimiento en una consulta, se elimina.
+   No se almacenan respuestas de especialistas en esa memoria.
+   El borrado físico periódico de conversaciones de tenants inactivos
+   queda como pendiente de explotación; no existe un trabajador de fondo nuevo.
+5. El orquestador ofrece dos herramientas de lectura supervisada
+   (pendientes y compras), con confirmación explícita, ámbito actual y auditoría.
+   El modelo puede sugerir únicamente un nombre de la lista cerrada, sin
+   parámetros, IDs, SQL, URLs ni ejecución autónoma. No existen herramientas
+   de escritura en este contrato. Los reprocesos/retiradas/pagos siguen
+   mediante los módulos y permisos ya establecidos.
+6. El aprendizaje documental permanece íntegro: administrador recibe
+   conteos de estados registrados en los perfiles de su tenant; otras
+   funciones reciben la explicación del mecanismo, sin conteos globales.
+   Un perfil registrado como VALIDADO no implica vigencia futura:
+   el servicio existente verifica evidencias al reutilizarlo.
+7. Cerrar accesos en NEXUS para ámbitos incompletos y para la agregación
+   documental de Gerencia. Secretaría dispone de conversación local,
+   pero no de un bypass de sus permisos por módulo mediante el chat.
+
+## Proveedor externo y costes
+
+El contrato actual es HTTPS compatible con Chat Completions, sin dependencias
+adicionales. El backend exige configurar tanto proveedor como
+`FC_NEXUS_LLM_PERMITIR_TEXTO=true` y consentimiento explícito por diálogo.
+Sin ellos solo funciona el motor local; **ninguna API de IA externa se ha
+activado ni probado con una clave real**. El texto escrito por la persona y
+el diálogo externo acotado pueden enviarse; no se incluyen automáticamente
+datos de PostgreSQL, nombres del actor, documentos, ni Knowledge Base técnica.
+Se bloquean identificadores/credenciales evidentes; esto no sustituye una
+política de privacidad, contrato de tratamiento o clasificación de datos.
+Las integraciones existentes RUC/Internet conservan sus controles independientes.
+
+Variables (configurar por secreto protegido; nunca colocar claves en Git):
+`FC_NEXUS_LLM_URL`, `FC_NEXUS_LLM_TOKEN`, `FC_NEXUS_LLM_MODEL`,
+`FC_NEXUS_LLM_TIMEOUT_SECONDS`, `FC_NEXUS_LLM_PERMITIR_TEXTO`,
+`FC_NEXUS_LLM_MAX_OUTPUT_TOKENS` (600 por defecto, máximo interno 1200).
+Solo endpoints HTTPS; no seguir redirecciones; respuesta limitada; fallback
+local ante errores. Las consultas locales no consumen tokens de ese proveedor.
+
+Evaluación referencial de texto, 28/12/2026: 1.000 solicitudes externas con
+2.000 tokens de entrada y 500 de salida cada una (2M entrada, 0,5M salida);
+USD, sin impuestos, búsquedas externas, almacenamiento, ni otras tarifas.
+El historial, tokens de razonamiento y volumen real pueden variar.
+
+| Proveedor/modelo | USD/M entrada | USD/M salida | USD/1.000 |
+|---|---:|---:|---:|
+| OpenAI GPT-6 Luna | 0.10 | 0.50 | 0.45 |
+| OpenAI GPT-6.1 Terra | 1.00 | 5.00 | 4.50 |
+| Google Gemini 3.1 Flash-Lite (pagado) | 0.25 | 1.50 | 1.25 |
+| Anthropic Claude Haiku 5.5 (contexto corto) | 0.10 | 0.50 | 0.45 |
+
+Fuentes oficiales:
+- https://developers.openai.com/api/docs/models/gpt-6-luna
+- https://developers.openai.com/api/docs/models/gpt-6.1-terra
+- https://ai.google.dev/gemini-api/docs/pricing
+- https://ai.google.dev/gemini-api/docs/openai
+- https://platform.claude.com/docs/en/models/haiku-5-5/overview
+
+Recomendación: piloto de calidad y latencia con GPT-6 Luna y presupuesto
+de proyecto limitado, comparar con Gemini pagado; comprobar el contrato
+real, incluyendo límite de tokens, antes de activar. Claude requiere
+validar su interfaz o implementar adaptador separado, no se probó aquí.
+Un modelo local evita tarifa por llamada pero requiere medir RAM, CPU,
+latencia y capacidad de la VPS; no instalar en el servidor productivo.
+No almacenar facturas ni enviar datos privados a servicios gratuitos.
+
+## Pruebas y próximos hitos
+
+Pruebas de regresión: diálogo sin dashboard, memoria y reinicio, expiración,
+aislamiento por tenant/cuenta/rol, confirmaciones fabricadas y repetidas,
+propuestas de herramientas inválidas, privacidad y fallo del proveedor,
+perfiles documentales existentes, migración 0056 reversible en SQLite,
+compilación/lint y pruebas frontend. CI PostgreSQL y circuito completo
+de despliegue deben acreditarse con evidencias separadas.
+
+No se ejecutó OCR de producción ni se alteraron documentos, fórmulas,
+cuentas, ficheros PDF, autenticación o datos de tenants. Pendiente
+ejecutar un piloto real de proveedor con datos sintéticos y autorización,
+y evaluar acciones de escritura con previsualización, autorización propia,
+idempotencia, auditoría, restauración y pruebas (no implementadas aquí).

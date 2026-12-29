@@ -759,9 +759,12 @@ class NexusChatIn(BaseModel):
     ruta: str = Field(default="/", max_length=500)
     expediente_id: uuid.UUID | None = None
     historial: list[NexusMensajeHistorial] = Field(default_factory=list, max_length=20)
+    conversacion_id: uuid.UUID | None = None
+    permitir_ia_externa: bool = False
 
 
 class NexusChatOut(BaseModel):
+    conversacion_id: uuid.UUID | None = None
     respuesta: str
     accion: str
     fuentes: list[NexusFuente] = []

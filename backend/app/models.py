@@ -475,6 +475,20 @@ class PerfilExtraccion(ConId, ConTenant, ConCreacion, Base):
     )
 
 
+class ConversacionNexus(ConId, ConTenant, ConCreacion, Base):
+    """Memoria acotada, sin copias de datos transaccionales ni credenciales."""
+
+    __tablename__ = "conversaciones_nexus"
+    __table_args__ = (Index("ix_nexus_conversacion_actor", "tenant_id", "cuenta_id", "alcance"),)
+
+    cuenta_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("cuentas_acceso.id", ondelete="CASCADE")
+    )
+    alcance: Mapped[str] = mapped_column(String(180))
+    expira_at: Mapped[datetime] = mapped_column(index=True)
+    estado: Mapped[JsonDict]
+
+
 class PerfilDocumentalNexus(ConId, ConTenant, ConCreacion, Base):
     """Regla estructural por tenant: jamás contiene valores fiscales aprendidos."""
 

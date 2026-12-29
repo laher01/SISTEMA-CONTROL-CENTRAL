@@ -373,7 +373,19 @@ def _agregar_documentos(
         Documento.deleted_at.is_(None),
     ]
     if auth.rol == "GESTOR":
-        condiciones.append(Documento.gestor_id == auth.gestor_id)
+        condiciones.append(
+            Documento.gestor_id == auth.gestor_id if auth.gestor_id else Documento.id.is_(None)
+        )
+    elif auth.rol == RolMiembro.GERENTE:
+        condiciones.append(
+            Documento.expediente.has(
+                (Expediente.tenant_id == auth.tenant_id)
+                & Expediente.deleted_at.is_(None)
+                & alcance_expedientes_gerente(auth)
+            )
+            if auth.miembro_id
+            else Documento.id.is_(None)
+        )
     else:
         usuarios = _usuarios_visibles(session, auth)
         if usuarios is not None:
@@ -579,7 +591,9 @@ def _usuarios_visibles(
 ) -> list[uuid.UUID] | None:
     if auth.rol == RolMiembro.USUARIO:
         return [auth.usuario_id] if auth.usuario_id is not None else []
-    if auth.rol == RolMiembro.RESPONSABLE and auth.miembro_id is not None:
+    if auth.rol == RolMiembro.RESPONSABLE:
+        if auth.miembro_id is None:
+            return []
         return list(
             session.scalars(
                 select(Miembro.id).where(
@@ -602,9 +616,13 @@ def condiciones_expedientes(
 ) -> list[Any]:
     condiciones: list[Any] = []
     if auth.rol == "GESTOR":
-        condiciones.append(Expediente.gestor_id == auth.gestor_id)
+        condiciones.append(
+            Expediente.gestor_id == auth.gestor_id if auth.gestor_id else Expediente.id.is_(None)
+        )
     elif auth.rol == RolMiembro.GERENTE:
-        condiciones.append(alcance_expedientes_gerente(auth))
+        condiciones.append(
+            alcance_expedientes_gerente(auth) if auth.miembro_id else Expediente.id.is_(None)
+        )
     else:
         usuarios = _usuarios_visibles(session, auth)
         if usuarios is not None:
@@ -618,9 +636,9 @@ def puede_ver_expediente(
     expediente: Expediente,
 ) -> bool:
     if auth.rol == "GESTOR":
-        return expediente.gestor_id == auth.gestor_id
+        return auth.gestor_id is not None and expediente.gestor_id == auth.gestor_id
     if auth.rol == RolMiembro.GERENTE:
-        return expediente_visible_gerente(expediente, auth)
+        return auth.miembro_id is not None and expediente_visible_gerente(expediente, auth)
 
     usuarios = _usuarios_visibles(session, auth)
     if usuarios is not None:

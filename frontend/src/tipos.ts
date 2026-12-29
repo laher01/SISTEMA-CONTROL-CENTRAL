@@ -504,6 +504,7 @@ export interface NexusFuente {
 }
 
 export interface NexusRespuesta {
+  conversacion_id?: string | null;
   respuesta: string;
   accion: string;
   fuentes: NexusFuente[];

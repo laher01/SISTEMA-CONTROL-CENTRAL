@@ -108,48 +108,16 @@ Antes de usar razonamiento abierto, NEXUS conserva herramientas especializadas p
 
 Estas rutas son preferidas cuando la pregunta exige exactitud transaccional.
 
-## Motor conversacional
+## Motor conversacional y memoria gobernada
 
-El motor LLM es opcional y configurable mediante:
-
-- FC_NEXUS_LLM_URL
-- FC_NEXUS_LLM_TOKEN
-- FC_NEXUS_LLM_MODEL
-- FC_NEXUS_LLM_TIMEOUT_SECONDS
-
-El contrato esperado es compatible con un endpoint conversacional JSON que reciba:
-
-- model;
-- messages;
-- temperature.
-
-NEXUS admite respuestas en campos comunes como:
-
-- choices[0].message.content;
-- answer;
-- respuesta;
-- output_text;
-- text.
-
-Si no existe motor configurado, NEXUS continúa operando con contexto estructurado y especialistas determinísticos.
-
-## Memoria conversacional
-
-El frontend envía un historial corto.
-
-El backend limita cuántos mensajes incorpora mediante:
-
-- FC_NEXUS_HISTORY_MESSAGES
-
-La memoria conversacional no reemplaza la memoria institucional ni la base de datos.
-
-## Límite de contexto
-
-El Context Pack se limita mediante:
-
-- FC_NEXUS_CONTEXT_MAX_CHARS
-
-El objetivo es minimizar exposición de datos y mantener respuestas enfocadas.
+Ver [auditoría y contrato H3](NEXUS_CONVERSACIONAL_H3.md) para configuración,
+privacidad, costes y alcance de las herramientas. El contrato conserva el
+endpoint de conversación JSON (model, messages, max_completion_tokens), ahora
+con consentimiento explícito y sin enviar automáticamente Context Pack ni
+Knowledge Base. La memoria está aislada por cuenta y ámbito autenticado,
+con vigencia y máximo de diálogo externo. El historial aportado por el
+navegador no concede autorización. Las herramientas de lectura supervisada
+se definen en un catálogo cerrado y se ejecutan solo con confirmación.
 
 ## Seguridad
 
@@ -203,12 +171,12 @@ Router por reglas y palabras clave.
 
 - Agent Orchestrator;
 - herramientas internas tipadas;
-- Memory System persistente y gobernado;
+- evolución de la memoria gobernada y retención operativa;
 - Knowledge Graph;
 - Document Graph;
 - Evidence Engine;
 - planificación multiagente;
-- aprendizaje validado;
+- evolución del aprendizaje documental validado existente;
 - evaluación de calidad y explicabilidad.
 
 ## Regla central
