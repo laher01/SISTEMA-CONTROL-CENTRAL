@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import CorreccionIA, Documento, Empresa, PerfilExtraccion
+from app.services import perfiles_documentales_nexus
 
 
 def aplicar_perfiles_aprendidos(
@@ -128,3 +129,5 @@ def registrar_correccion_y_aprender(
         )
         if empresa is not None:
             empresa.razon_social = razon[:300]
+
+    perfiles_documentales_nexus.aprender(session, documento, actor_rol, campos_corregidos)

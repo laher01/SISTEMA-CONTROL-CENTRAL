@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.enums import EstadoDocumento, Moneda, TipoComprobante, TipoDocumento
 from app.models import Documento, Empresa, Expediente
-from app.services import auditoria
+from app.services import auditoria, perfiles_documentales_nexus
 from app.services.ambito_emisor import EstadoAmbitoEmisor, revisar_asignaciones_emisor
 from app.services.cache_ocr import VERSION_CACHE
 from app.services.contabilidad_items_rhe import registrar_item_rhe
@@ -235,6 +235,9 @@ def aplicar_automaticamente(
         if tipo is not None and not motivos:
             motivos.append("El tipo documental requiere relacionarse con un expediente existente")
         return _revision(documento, motivos)
+
+    if perfiles_documentales_nexus.requiere_revision(procesamiento):
+        motivos.append("NEXUS: campos aprendidos requieren confirmación humana")
 
     extraccion = procesamiento.get("extraccion_estructurada")
     campos, confianzas, candidatos = _leer_extraccion(extraccion)

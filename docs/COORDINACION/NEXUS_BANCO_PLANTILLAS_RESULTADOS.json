@@ -1,0 +1,482 @@
+{
+  "commit_extractor": "717ffa004ebe8a5f5c03e8ffe2ebd39e7de68d0f",
+  "corpus": "hyperbots-inc/synthetic-varied-templates",
+  "imagenes_verificadas": 200,
+  "license": "CC BY 4.0",
+  "metadata_sha256": "d9dbacc492c4897e1fd2bc4ace3b7eab10f361a4d4b4d443fb64c9b2c9fff0db",
+  "ocr_local": "Tesseract eng --psm 6",
+  "ocr_local_real": {
+    "deterioradas": {
+      "modo": "ocr_real",
+      "por_tipo": {
+        "credit_note": {
+          "date_ausente": 8,
+          "date_correcto": 1,
+          "date_esperado": 10,
+          "date_incorrecto": 1,
+          "documentos": 10,
+          "total_ausente": 7,
+          "total_correcto": 1,
+          "total_esperado": 10,
+          "total_incorrecto": 2
+        },
+        "delivery_note": {
+          "date_ausente": 9,
+          "date_correcto": 1,
+          "date_esperado": 10,
+          "documentos": 10
+        },
+        "expense_claim": {
+          "date_ausente": 9,
+          "date_correcto": 1,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 7,
+          "total_correcto": 1,
+          "total_esperado": 10,
+          "total_incorrecto": 2
+        },
+        "invoice": {
+          "date_ausente": 9,
+          "date_esperado": 10,
+          "date_incorrecto": 1,
+          "documentos": 10,
+          "total_ausente": 7,
+          "total_esperado": 10,
+          "total_incorrecto": 3
+        },
+        "purchase_order": {
+          "date_ausente": 7,
+          "date_correcto": 3,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 4,
+          "total_esperado": 10,
+          "total_incorrecto": 6
+        },
+        "quote": {
+          "date_ausente": 8,
+          "date_correcto": 2,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 5,
+          "total_correcto": 2,
+          "total_esperado": 10,
+          "total_incorrecto": 3
+        },
+        "receipt": {
+          "date_ausente": 9,
+          "date_correcto": 1,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 6,
+          "total_esperado": 10,
+          "total_incorrecto": 4
+        },
+        "remittance_advice": {
+          "date_ausente": 5,
+          "date_correcto": 4,
+          "date_esperado": 10,
+          "date_incorrecto": 1,
+          "documentos": 10,
+          "total_ausente": 6,
+          "total_correcto": 1,
+          "total_esperado": 10,
+          "total_incorrecto": 3
+        },
+        "statement": {
+          "date_ausente": 10,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 10,
+          "total_esperado": 10
+        },
+        "utility_bill": {
+          "date_ausente": 9,
+          "date_esperado": 10,
+          "date_incorrecto": 1,
+          "documentos": 10,
+          "total_ausente": 6,
+          "total_correcto": 1,
+          "total_esperado": 10,
+          "total_incorrecto": 3
+        }
+      },
+      "total": {
+        "date_ausente": 83,
+        "date_correcto": 13,
+        "date_esperado": 100,
+        "date_incorrecto": 4,
+        "documentos": 100,
+        "total_ausente": 58,
+        "total_correcto": 6,
+        "total_esperado": 90,
+        "total_incorrecto": 26
+      }
+    },
+    "limpias": {
+      "modo": "ocr_real",
+      "por_tipo": {
+        "credit_note": {
+          "date_ausente": 6,
+          "date_correcto": 2,
+          "date_esperado": 10,
+          "date_incorrecto": 2,
+          "documentos": 10,
+          "total_ausente": 4,
+          "total_correcto": 2,
+          "total_esperado": 10,
+          "total_incorrecto": 4
+        },
+        "delivery_note": {
+          "date_ausente": 8,
+          "date_correcto": 1,
+          "date_esperado": 10,
+          "date_incorrecto": 1,
+          "documentos": 10
+        },
+        "expense_claim": {
+          "date_ausente": 9,
+          "date_correcto": 1,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 3,
+          "total_correcto": 2,
+          "total_esperado": 10,
+          "total_incorrecto": 5
+        },
+        "invoice": {
+          "date_ausente": 8,
+          "date_correcto": 1,
+          "date_esperado": 10,
+          "date_incorrecto": 1,
+          "documentos": 10,
+          "total_ausente": 7,
+          "total_esperado": 10,
+          "total_incorrecto": 3
+        },
+        "purchase_order": {
+          "date_ausente": 5,
+          "date_correcto": 5,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 2,
+          "total_esperado": 10,
+          "total_incorrecto": 8
+        },
+        "quote": {
+          "date_ausente": 8,
+          "date_correcto": 2,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 5,
+          "total_correcto": 3,
+          "total_esperado": 10,
+          "total_incorrecto": 2
+        },
+        "receipt": {
+          "date_ausente": 8,
+          "date_correcto": 2,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 3,
+          "total_correcto": 1,
+          "total_esperado": 10,
+          "total_incorrecto": 6
+        },
+        "remittance_advice": {
+          "date_ausente": 5,
+          "date_correcto": 5,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 5,
+          "total_correcto": 2,
+          "total_esperado": 10,
+          "total_incorrecto": 3
+        },
+        "statement": {
+          "date_ausente": 8,
+          "date_correcto": 2,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 10,
+          "total_esperado": 10
+        },
+        "utility_bill": {
+          "date_ausente": 8,
+          "date_esperado": 10,
+          "date_incorrecto": 2,
+          "documentos": 10,
+          "total_ausente": 6,
+          "total_correcto": 1,
+          "total_esperado": 10,
+          "total_incorrecto": 3
+        }
+      },
+      "total": {
+        "date_ausente": 73,
+        "date_correcto": 21,
+        "date_esperado": 100,
+        "date_incorrecto": 6,
+        "documentos": 100,
+        "total_ausente": 45,
+        "total_correcto": 11,
+        "total_esperado": 90,
+        "total_incorrecto": 34
+      }
+    },
+    "plantillas": 100,
+    "revision": "8a7c1e4923baefcfc4f75d1882ee91bccb554906",
+    "tipos": {
+      "credit_note": 10,
+      "delivery_note": 10,
+      "expense_claim": 10,
+      "invoice": 10,
+      "purchase_order": 10,
+      "quote": 10,
+      "receipt": 10,
+      "remittance_advice": 10,
+      "statement": 10,
+      "utility_bill": 10
+    }
+  },
+  "texto_anotado": {
+    "deterioradas": {
+      "modo": "texto_anotado",
+      "por_tipo": {
+        "credit_note": {
+          "date_ausente": 6,
+          "date_correcto": 2,
+          "date_esperado": 10,
+          "date_incorrecto": 2,
+          "documentos": 10,
+          "total_ausente": 4,
+          "total_correcto": 2,
+          "total_esperado": 10,
+          "total_incorrecto": 4
+        },
+        "delivery_note": {
+          "date_ausente": 8,
+          "date_correcto": 1,
+          "date_esperado": 10,
+          "date_incorrecto": 1,
+          "documentos": 10
+        },
+        "expense_claim": {
+          "date_ausente": 9,
+          "date_correcto": 1,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 3,
+          "total_correcto": 2,
+          "total_esperado": 10,
+          "total_incorrecto": 5
+        },
+        "invoice": {
+          "date_ausente": 8,
+          "date_correcto": 1,
+          "date_esperado": 10,
+          "date_incorrecto": 1,
+          "documentos": 10,
+          "total_ausente": 6,
+          "total_esperado": 10,
+          "total_incorrecto": 4
+        },
+        "purchase_order": {
+          "date_ausente": 5,
+          "date_correcto": 5,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 3,
+          "total_esperado": 10,
+          "total_incorrecto": 7
+        },
+        "quote": {
+          "date_ausente": 8,
+          "date_correcto": 2,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 5,
+          "total_correcto": 2,
+          "total_esperado": 10,
+          "total_incorrecto": 3
+        },
+        "receipt": {
+          "date_ausente": 8,
+          "date_correcto": 2,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 2,
+          "total_correcto": 1,
+          "total_esperado": 10,
+          "total_incorrecto": 7
+        },
+        "remittance_advice": {
+          "date_ausente": 5,
+          "date_correcto": 5,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 5,
+          "total_correcto": 2,
+          "total_esperado": 10,
+          "total_incorrecto": 3
+        },
+        "statement": {
+          "date_ausente": 8,
+          "date_correcto": 2,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 10,
+          "total_esperado": 10
+        },
+        "utility_bill": {
+          "date_ausente": 8,
+          "date_esperado": 10,
+          "date_incorrecto": 2,
+          "documentos": 10,
+          "total_ausente": 6,
+          "total_correcto": 1,
+          "total_esperado": 10,
+          "total_incorrecto": 3
+        }
+      },
+      "total": {
+        "date_ausente": 73,
+        "date_correcto": 21,
+        "date_esperado": 100,
+        "date_incorrecto": 6,
+        "documentos": 100,
+        "total_ausente": 44,
+        "total_correcto": 10,
+        "total_esperado": 90,
+        "total_incorrecto": 36
+      }
+    },
+    "limpias": {
+      "modo": "texto_anotado",
+      "por_tipo": {
+        "credit_note": {
+          "date_ausente": 6,
+          "date_correcto": 2,
+          "date_esperado": 10,
+          "date_incorrecto": 2,
+          "documentos": 10,
+          "total_ausente": 4,
+          "total_correcto": 2,
+          "total_esperado": 10,
+          "total_incorrecto": 4
+        },
+        "delivery_note": {
+          "date_ausente": 8,
+          "date_correcto": 1,
+          "date_esperado": 10,
+          "date_incorrecto": 1,
+          "documentos": 10
+        },
+        "expense_claim": {
+          "date_ausente": 9,
+          "date_correcto": 1,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 3,
+          "total_correcto": 2,
+          "total_esperado": 10,
+          "total_incorrecto": 5
+        },
+        "invoice": {
+          "date_ausente": 8,
+          "date_correcto": 1,
+          "date_esperado": 10,
+          "date_incorrecto": 1,
+          "documentos": 10,
+          "total_ausente": 6,
+          "total_esperado": 10,
+          "total_incorrecto": 4
+        },
+        "purchase_order": {
+          "date_ausente": 5,
+          "date_correcto": 5,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 3,
+          "total_esperado": 10,
+          "total_incorrecto": 7
+        },
+        "quote": {
+          "date_ausente": 8,
+          "date_correcto": 2,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 6,
+          "total_correcto": 1,
+          "total_esperado": 10,
+          "total_incorrecto": 3
+        },
+        "receipt": {
+          "date_ausente": 8,
+          "date_correcto": 2,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 2,
+          "total_correcto": 1,
+          "total_esperado": 10,
+          "total_incorrecto": 7
+        },
+        "remittance_advice": {
+          "date_ausente": 5,
+          "date_correcto": 5,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 5,
+          "total_correcto": 2,
+          "total_esperado": 10,
+          "total_incorrecto": 3
+        },
+        "statement": {
+          "date_ausente": 8,
+          "date_correcto": 2,
+          "date_esperado": 10,
+          "documentos": 10,
+          "total_ausente": 10,
+          "total_esperado": 10
+        },
+        "utility_bill": {
+          "date_ausente": 8,
+          "date_esperado": 10,
+          "date_incorrecto": 2,
+          "documentos": 10,
+          "total_ausente": 6,
+          "total_correcto": 1,
+          "total_esperado": 10,
+          "total_incorrecto": 3
+        }
+      },
+      "total": {
+        "date_ausente": 73,
+        "date_correcto": 21,
+        "date_esperado": 100,
+        "date_incorrecto": 6,
+        "documentos": 100,
+        "total_ausente": 45,
+        "total_correcto": 9,
+        "total_esperado": 90,
+        "total_incorrecto": 36
+      }
+    },
+    "plantillas": 100,
+    "revision": "8a7c1e4923baefcfc4f75d1882ee91bccb554906",
+    "tipos": {
+      "credit_note": 10,
+      "delivery_note": 10,
+      "expense_claim": 10,
+      "invoice": 10,
+      "purchase_order": 10,
+      "quote": 10,
+      "receipt": 10,
+      "remittance_advice": 10,
+      "statement": 10,
+      "utility_bill": 10
+    }
+  },
+  "uso": "evaluacion offline; no entrenamiento, no validez fiscal"
+}
