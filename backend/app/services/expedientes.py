@@ -356,7 +356,11 @@ def tipos_presentes(expediente: Expediente) -> set[str]:
 def documentos_faltantes(expediente: Expediente, settings: Settings) -> list[TipoDocumento]:
     presentes = tipos_presentes(expediente)
     faltantes = [t for t in documentos_principales(expediente, settings) if t not in presentes]
-    if expediente.receptor.agente_retencion and TipoDocumento.RET not in presentes:
+    if (
+        expediente.receptor.agente_retencion
+        and not expediente.retencion_no_aplica_confirmada
+        and TipoDocumento.RET not in presentes
+    ):
         faltantes.append(TipoDocumento.RET)
     return faltantes
 
@@ -380,7 +384,11 @@ def calcular_estado(expediente: Expediente, hoy: date, settings: Settings) -> Es
         if hoy > fecha_limite(expediente.fecha_emision, settings.dia_limite_expediente):
             return EstadoExpediente.ROJO
         return EstadoExpediente.NARANJA
-    if expediente.receptor.agente_retencion and TipoDocumento.RET not in presentes:
+    if (
+        expediente.receptor.agente_retencion
+        and not expediente.retencion_no_aplica_confirmada
+        and TipoDocumento.RET not in presentes
+    ):
         return EstadoExpediente.AMARILLO
     return EstadoExpediente.VERDE
 
@@ -399,7 +407,11 @@ def alertas_activas(
             f"{numero}: importe {expediente.moneda} {expediente.importe_total} "
             "requiere bancarización y no tiene Voucher."
         )
-    if expediente.receptor.agente_retencion and TipoDocumento.RET not in presentes:
+    if (
+        expediente.receptor.agente_retencion
+        and not expediente.retencion_no_aplica_confirmada
+        and TipoDocumento.RET not in presentes
+    ):
         activas[TipoAlerta.RETENCION_PENDIENTE] = (
             f"{numero}: el receptor es agente de retención y falta la constancia."
         )

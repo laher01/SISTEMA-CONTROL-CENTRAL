@@ -258,6 +258,10 @@ class Expediente(ConId, ConTenant, ConCreacion, Base):
     cpe_identidad: Mapped[str | None] = mapped_column(String(128))
     requiere_guia: Mapped[bool] = mapped_column(default=True, server_default="true")
     guia_no_aplica_confirmada: Mapped[bool] = mapped_column(default=False, server_default="false")
+    retencion_excepcion_motivo: Mapped[str | None] = mapped_column(String(500))
+    retencion_no_aplica_confirmada: Mapped[bool] = mapped_column(
+        default=False, server_default="false"
+    )
     gestor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gestores.id"), index=True)
     usuario_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("miembros.id"), index=True)
     creado_por_cuenta_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -764,17 +768,6 @@ class GerenteResponsable(ConId, ConTenant, ConCreacion, Base):
 
 class PedidoGerencia(ConId, ConTenant, ConCreacion, Base):
     __tablename__ = "pedidos_gerencia"
-    __table_args__ = (
-        UniqueConstraint(
-            "tenant_id",
-            "gerente_id",
-            "cliente_id",
-            "periodo_mes",
-            "moneda",
-            name="uq_pedidos_gerente_cliente_mes_moneda",
-        ),
-    )
-
     gerente_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("miembros.id"), index=True)
     cliente_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("empresas.id"), index=True)
     responsable_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("miembros.id"), index=True)

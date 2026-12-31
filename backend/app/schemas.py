@@ -284,6 +284,8 @@ class ExpedienteOut(Orm):
     cpe_estado: str | None = None
     requiere_guia: bool
     guia_no_aplica_confirmada: bool = False
+    retencion_excepcion_motivo: str | None = None
+    retencion_no_aplica_confirmada: bool = False
     documentos_count: int = 0
     comprobantes_pago: list[ComprobantePagoExpedienteOut] = Field(default_factory=list)
     gestor_id: uuid.UUID | None
@@ -303,6 +305,12 @@ class ExpedienteOut(Orm):
 
 class GuiaNoAplicaIn(BaseModel):
     confirmado: bool
+
+
+class RetencionExcepcionIn(BaseModel):
+    accion: Literal["SOLICITAR", "CONFIRMAR", "RETIRAR"]
+    causal: Literal["EXONERADA_INAFECTA", "DETRACCION", "OTRA_EXCLUSION_LEGAL"] | None = None
+    sustento: str | None = Field(default=None, max_length=400)
 
 
 class ExpedienteAsistidoOut(BaseModel):
