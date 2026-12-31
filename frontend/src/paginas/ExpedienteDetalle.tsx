@@ -87,6 +87,31 @@ export default function ExpedienteDetalle({ sesion }: { sesion: { rol: string } 
     }
   };
 
+  const gestionarRetencion = async (accion: "SOLICITAR" | "CONFIRMAR" | "RETIRAR") => {
+    if (!datos || ocupado) return;
+    let causal: string | null = null;
+    let sustento: string | null = null;
+    if (accion === "SOLICITAR") {
+      causal = window.prompt("Causal legal: 1. Operación exonerada/inafecta; 2. Detracción; 3. Otra exclusión legal. Escriba 1, 2 o 3.");
+      if (!causal || !["1", "2", "3"].includes(causal)) return;
+      causal = ({ "1": "EXONERADA_INAFECTA", "2": "DETRACCION", "3": "OTRA_EXCLUSION_LEGAL" } as Record<string, string>)[causal] ?? null;
+      sustento = window.prompt("Indique la base legal y documento de sustento (mínimo 20 caracteres). El efectivo o monto inferior a S/ 2,000 no constituye por sí solo una excepción.");
+      if (!sustento || sustento.trim().length < 20) return;
+    } else if (!window.confirm(accion === "CONFIRMAR"
+      ? "¿Verificaste el sustento tributario de esta excepción? Se registrará tu aprobación."
+      : "¿Retirar la excepción y volver a aplicar la regla automática?")) return;
+    setOcupado(true);
+    setErrorAccion("");
+    try {
+      await enviarJson(`/api/v1/expedientes/${datos.id}/retencion-excepcion`, "PATCH", { accion, causal, sustento });
+      recargar();
+    } catch (e) {
+      setErrorAccion(e instanceof Error ? e.message : String(e));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
   const eliminarDocumento = async (documento: Documento) => {
     if (!capacidades?.puede_eliminar_definitivamente || ocupado) return;
     const esUltimo = (datos?.documentos.length ?? 0) === 1;
@@ -294,6 +319,23 @@ export default function ExpedienteDetalle({ sesion }: { sesion: { rol: string } 
                 La guía de remisión remitente no aplica a esta factura
               </label>
               <p className="tenue">La confirmación queda registrada y solo excluye la guía. El expediente seguirá pendiente si falta la factura, el voucher u otro documento requerido.</p>
+            </section>
+          )}
+
+          {datos.tipo_comprobante === "FACT" && (datos.receptor.agente_retencion || datos.retencion_excepcion_motivo) && (
+            <section className="panel-configuracion" aria-label="Revisión de retención">
+              <h3>Retención</h3>
+              <p>{datos.retencion_no_aplica_confirmada ? "Excepción confirmada por Administración" :
+                datos.retencion_excepcion_motivo ? "Excepción pendiente de revisión" : "Regla automática vigente"}</p>
+              {datos.retencion_excepcion_motivo && <p>{datos.retencion_excepcion_motivo}</p>}
+              {["ADMINISTRADOR", "GERENTE", "RESPONSABLE", "USUARIO", "GESTOR"].includes(sesion.rol) &&
+                (!datos.retencion_no_aplica_confirmada || sesion.rol === "ADMINISTRADOR") && <div className="acciones">
+                {!datos.retencion_no_aplica_confirmada && <button disabled={ocupado} onClick={() => void gestionarRetencion("SOLICITAR")}>Solicitar no aplica</button>}
+                {sesion.rol === "ADMINISTRADOR" && datos.retencion_excepcion_motivo && !datos.retencion_no_aplica_confirmada &&
+                  <button disabled={ocupado} onClick={() => void gestionarRetencion("CONFIRMAR")}>Confirmar excepción</button>}
+                {datos.retencion_excepcion_motivo && <button disabled={ocupado} onClick={() => void gestionarRetencion("RETIRAR")}>Retirar excepción</button>}
+              </div>}
+              <p className="tenue">La alerta se conserva hasta la aprobación del sustento legal. No modifica importes ni comisiones.</p>
             </section>
           )}
 

@@ -18,12 +18,20 @@ export default function Alertas({ sesion }: { sesion: SesionActual }) {
   const [parametros, setParametros] = useSearchParams();
   const tipo = parametros.get("tipo") ?? "";
   const resuelta = parametros.get("resuelta") ?? "false";
+  const mes = parametros.get("mes") ?? "";
+  const fechaDesde = parametros.get("fecha_desde") ?? "";
+  const fechaHasta = parametros.get("fecha_hasta") ?? "";
+  const filtrosExpediente = Object.fromEntries(
+    ["responsable_id", "usuario_id", "gestor_id", "emisor_id", "receptor_id", "tipo_empresa"]
+      .map(clave => [clave, parametros.get(clave) ?? ""])
+  );
   const pagina = Number(parametros.get("pagina") ?? "0");
 
   const sistema = useDatos<Alerta[]>(
     conParametros("/api/v1/alertas", {
       tipo,
       resuelta,
+      mes, fecha_desde: fechaDesde, fecha_hasta: fechaHasta, ...filtrosExpediente,
       limit: String(POR_PAGINA),
       offset: String(pagina * POR_PAGINA),
     }),
@@ -70,7 +78,17 @@ export default function Alertas({ sesion }: { sesion: SesionActual }) {
         </select>
       </div>
 
-      <h3>Mensajes</h3>
+      <div className="filtros">
+        <label>Mes de emisión <input type="month" value={mes} onChange={e => cambiar("mes", e.target.value)} /></label>
+        <label>Desde <input type="date" value={fechaDesde} onChange={e => cambiar("fecha_desde", e.target.value)} /></label>
+        <label>Hasta <input type="date" value={fechaHasta} onChange={e => cambiar("fecha_hasta", e.target.value)} /></label>
+        <button type="button" onClick={() => {
+          const siguiente = new URLSearchParams(parametros);
+          for (const clave of ["mes", "fecha_desde", "fecha_hasta", "pagina", ...Object.keys(filtrosExpediente)]) siguiente.delete(clave);
+          setParametros(siguiente);
+        }}>Ver todos los periodos</button>
+      </div>
+      <h3>Mensajes (independientes del periodo de expedientes)</h3>
       <Estado
         cargando={manuales.cargando}
         error={manuales.error}

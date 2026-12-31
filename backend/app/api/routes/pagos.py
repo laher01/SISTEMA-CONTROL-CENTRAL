@@ -333,6 +333,7 @@ def consolidado_compras(
     hasta: date,
     moneda: str = "PEN",
     agrupar: str = "CLIENTE",
+    usuario_id: uuid.UUID | None = None,
 ) -> dict[str, object]:
     """Compras brutas del periodo, por receptor o Responsable; no son cobros bancarios."""
     if auth.rol != RolMiembro.SECRETARIA:
@@ -417,6 +418,8 @@ def consolidado_compras(
         )
     if auth.rol == RolMiembro.GERENTE:
         consulta = consulta.where(alcance_expedientes_gerente(auth))
+    if usuario_id is not None:
+        consulta = consulta.where(Expediente.usuario_id == usuario_id)
     filas = [
         {
             "id": str(id_),
@@ -456,6 +459,10 @@ def consolidado_compras(
             consulta_sin_responsable = consulta_sin_responsable.where(
                 alcance_expedientes_gerente(auth)
             )
+        if usuario_id is not None:
+            consulta_sin_responsable = consulta_sin_responsable.where(
+                Expediente.usuario_id == usuario_id
+            )
         sin_responsable = session.execute(consulta_sin_responsable).one()
         if sin_responsable[0]:
             cantidad, monto, tipo_a, tipo_b = sin_responsable
@@ -478,6 +485,35 @@ def consolidado_compras(
         "total": str(sum((Decimal(f["monto"]) for f in filas), Decimal("0"))),
         "filas": filas,
     }
+
+
+@router.get("/consolidado/usuarios", response_model=list[FiltroOpcion])
+def usuarios_consolidado(
+    session: SessionDep,
+    tenant_id: TenantDep,
+    auth: OperativeAuthDep,
+) -> list[FiltroOpcion]:
+    if auth.rol != RolMiembro.SECRETARIA:
+        _validar_acceso(auth.rol)
+    consulta = (
+        select(Miembro)
+        .join(Expediente, Expediente.usuario_id == Miembro.id)
+        .where(
+            Miembro.tenant_id == tenant_id,
+            Miembro.rol == RolMiembro.USUARIO,
+            Miembro.deleted_at.is_(None),
+            Expediente.tenant_id == tenant_id,
+            Expediente.deleted_at.is_(None),
+            expediente_tiene_documentos_activos(),
+        )
+        .distinct()
+        .order_by(Miembro.codigo)
+    )
+    if auth.rol == RolMiembro.GERENTE:
+        consulta = consulta.where(alcance_expedientes_gerente(auth))
+    return [
+        FiltroOpcion(id=u.id, codigo=u.codigo, nombre=u.nombre) for u in session.scalars(consulta)
+    ]
 
 
 @router.get("/consolidado-flujos")
@@ -1059,7 +1095,7 @@ def crear_pedido_gerencia(
         session.rollback()
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Ya existe un Pedido de Gerencia para ese Cliente, mes y moneda",
+            "No se pudo registrar el pedido; revise los datos y vuelva a intentar",
         ) from exc
 
     if pedido.responsable_id is None and pedido.modo_distribucion in {"SEMIASISTIDA", "AUTOMATICA"}:

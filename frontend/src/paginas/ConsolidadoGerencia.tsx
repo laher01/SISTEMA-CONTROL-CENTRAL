@@ -2,6 +2,7 @@ import { rangoDelMes } from "./rangoDelMes";
 import { useState } from "react";
 
 import { conParametros, useDatos } from "../api";
+import type { FiltroOpcion } from "../tipos";
 import { formatearMonto } from "../formato";
 import EncabezadoOrden from "../componentes/EncabezadoOrden";
 import { ordenarConsolidado, type FilaConsolidado } from "./ordenConsolidado";
@@ -19,19 +20,23 @@ function limiteMes(fecha: Date) {
 export default function ConsolidadoGerencia() {
   const hoy = new Date();
   const actual = limiteMes(hoy);
-  const anterior = limiteMes(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1));
+
   const [grupo, setGrupo] = useState<"CLIENTE" | "RESPONSABLE">("CLIENTE");
   const [desde, setDesde] = useState(actual.desde);
   const [hasta, setHasta] = useState(actual.hasta);
   const [moneda, setMoneda] = useState<Moneda>("PEN");
+  const [usuarioId, setUsuarioId] = useState("");
+  const [verAnterior, setVerAnterior] = useState(false);
+  const usuarios = useDatos<FiltroOpcion[]>("/api/v1/pagos/consolidado/usuarios");
   const [filtrado, setFiltrado] = useState(false);
   const [orden, setOrden] = useState("nombre");
   const cambiarOrden = (_clave: string, valor: string) => setOrden(valor);
   const rangoValido = Boolean(desde && hasta && desde <= hasta);
   const mensajeRango = rangoValido ? "" : "Seleccione un rango de fechas válido: Desde no puede ser posterior a Hasta.";
-  const resumen = useDatos<Resumen>(rangoValido ? conParametros("/api/v1/pagos/consolidado", { desde, hasta, moneda, agrupar: grupo }) : null);
-  const actualGlobal = useDatos<Resumen>(conParametros("/api/v1/pagos/consolidado", { ...actual, moneda, agrupar: grupo }));
-  const anteriorGlobal = useDatos<Resumen>(conParametros("/api/v1/pagos/consolidado", { ...anterior, moneda, agrupar: grupo }));
+  const mesSeleccionado = desde && hasta && desde.slice(0, 7) === hasta.slice(0, 7);
+  const anterior = mesSeleccionado ? limiteMes(new Date(Number(desde.slice(0, 4)), Number(desde.slice(5, 7)) - 2, 1)) : null;
+  const resumen = useDatos<Resumen>(rangoValido ? conParametros("/api/v1/pagos/consolidado", { desde, hasta, moneda, agrupar: grupo, usuario_id: usuarioId }) : null);
+  const anteriorGlobal = useDatos<Resumen>(verAnterior && anterior && rangoValido ? conParametros("/api/v1/pagos/consolidado", { ...anterior, moneda, agrupar: grupo, usuario_id: usuarioId }) : null);
   const filas = rangoValido ? (resumen.datos?.filas ?? []) : [];
   const totalPorTipo = (campo: "monto_tipo_a" | "monto_tipo_b") =>
     filas.reduce((centimos, fila) => centimos + Math.round(Number(fila[campo]) * 100), 0) / 100;
@@ -56,17 +61,25 @@ export default function ConsolidadoGerencia() {
       <label>Moneda <select value={moneda} onChange={e => setMoneda(e.target.value as Moneda)}>
         <option value="PEN">PEN</option><option value="USD">USD</option>
       </select></label>
+      <label>Usuario <select value={usuarioId} onChange={e => setUsuarioId(e.target.value)}>
+        <option value="">Todos los usuarios</option>
+        {usuarios.datos?.map(u => <option key={u.id} value={u.id}>{u.codigo} · {u.nombre}</option>)}
+      </select></label>
+      {usuarios.error && <span role="alert">{usuarios.error}</span>}
       <button type="button" onClick={() => { setDesde(actual.desde); setHasta(actual.hasta); setFiltrado(false); }}>Restablecer meses</button>
+      <label><input type="checkbox" checked={verAnterior} disabled={!anterior || !rangoValido} onChange={e => setVerAnterior(e.target.checked)} /> Mostrar mes anterior</label>
     </div>
     <div className="tarjetas" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 13rem), 1fr))" }}>
       {rangoValido && !resumen.cargando && !resumen.error && resumen.datos && <>
         <div className="tarjeta"><strong>Total Tipo A</strong><span className="cifra">{formatearMonto(moneda, totalPorTipo("monto_tipo_a"))}</span></div>
         <div className="tarjeta"><strong>Total Tipo B</strong><span className="cifra">{formatearMonto(moneda, totalPorTipo("monto_tipo_b"))}</span></div>
       </>}
-      {filtrado ? <div className="tarjeta"><strong>Rango seleccionado</strong><span className="cifra">{formatearMonto(moneda, rangoValido ? (resumen.datos?.total ?? "0") : "0")}</span></div> : <>
-        <div className="tarjeta"><strong>Mes actual</strong><span className="cifra">{formatearMonto(moneda, actualGlobal.datos?.total ?? "0")}</span></div>
-        <div className="tarjeta"><strong>Mes anterior</strong><span className="cifra">{formatearMonto(moneda, anteriorGlobal.datos?.total ?? "0")}</span></div>
-      </>}
+      {rangoValido && !resumen.cargando && !resumen.error && resumen.datos &&
+        <div className="tarjeta"><strong>{filtrado ? "Rango seleccionado" : "Mes actual"}</strong><span className="cifra">{formatearMonto(moneda, resumen.datos.total)}</span></div>}
+      {verAnterior && anterior && rangoValido && <div className="tarjeta"><strong>Mes anterior</strong>
+        {anteriorGlobal.error ? <span role="alert">{anteriorGlobal.error}</span> : anteriorGlobal.cargando ? "Cargando…" :
+          <span className="cifra">{formatearMonto(moneda, anteriorGlobal.datos?.total ?? "0")}</span>}
+      </div>}
     </div>
     {!rangoValido && <p className="error" role="alert">{mensajeRango}</p>}
     {rangoValido && resumen.error && <p className="error">{resumen.error}</p>}

@@ -6,8 +6,8 @@ import ConsolidadoGerencia from "./ConsolidadoGerencia";
 
 vi.mock("../api", () => ({
   conParametros: (ruta: string) => ruta,
-  useDatos: () => ({
-    datos: { total: "150.00", filas: [
+  useDatos: (ruta: string | null) => ({
+    datos: ruta?.endsWith("/usuarios") ? [{ id: "u1", codigo: "USR01", nombre: "Usuario prueba" }] : { total: "150.00", filas: [
       { id: "1", codigo: "20100000001", nombre: "Cliente", registros: 2, monto: "150.00", monto_tipo_a: "100.00", monto_tipo_b: "50.00" },
     ] },
     error: null, cargando: false,
@@ -18,6 +18,10 @@ it("presenta tarjetas A/B y los cinco encabezados ordenables en la vista compart
   const html = renderToStaticMarkup(createElement(ConsolidadoGerencia));
   expect(html).toContain('type="month"');
   expect(html).toContain("Total Tipo A");
+  expect(html).toContain("Todos los usuarios");
+  expect(html).toContain("Usuario prueba");
+  expect(html).toContain("Mostrar mes anterior");
+  expect(html).not.toContain("<strong>Mes anterior</strong>");
   expect(html).toContain("Total Tipo B");
   expect(html.match(/class="encabezado-orden"/g)).toHaveLength(5);
   expect(html).toContain('aria-sort="ascending"');

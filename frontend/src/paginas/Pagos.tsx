@@ -1,6 +1,6 @@
 import { TablaProduccion, TarjetasResumenPedidos, usePeriodoPedidos, useProduccionPedidos } from "./ProduccionPedidos";
 import ConsolidadoGerencia from "./ConsolidadoGerencia";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { conParametros, eliminar, enviarJson, useDatos } from "../api";
 import { formatearFecha, formatearMonto } from "../formato";
@@ -166,6 +166,7 @@ export default function Pagos({ sesion }: { sesion: SesionActual }) {
 
       {pestana === "PEDIDOS" && (
         <PedidosGerencia
+          key={`${mes}:${moneda}`}
           gerentes={(miembros.datos ?? []).filter((m) => m.rol === "GERENTE").map((m) => ({ id: m.id, codigo: m.codigo, nombre: m.nombre, usuario_id: null, porcentaje_produccion: null }))}
           esGerente={sesion.rol === "GERENTE"}
           mes={mes}
@@ -342,10 +343,28 @@ function PedidosGerencia({
   const [observacion, setObservacion] = useState("");
   const [seleccionado, setSeleccionado] = useState("");
 
-  const pedidoSeleccionado = pedidos.find((p) => p.id === seleccionado) ?? pedidos[0];
+  const [clienteDetalle, setClienteDetalle] = useState("");
+  const [creando, setCreando] = useState(false);
+  const modal = useRef<HTMLDialogElement>(null);
+  const grupos = Array.from(pedidos.reduce((mapa, p) => {
+    const lista = mapa.get(p.cliente_id) ?? [];
+    lista.push(p);
+    mapa.set(p.cliente_id, lista);
+    return mapa;
+  }, new Map<string, PedidoGerencia[]>()).values());
+  const grupoDetalle = grupos.find(g => g[0]?.cliente_id === clienteDetalle);
+  useEffect(() => {
+    if (grupoDetalle && !modal.current?.open) modal.current?.showModal();
+  }, [grupoDetalle]);
+  const pedidoSeleccionado = pedidos.find((p) => p.id === seleccionado);
 
   const crear = async (e: FormEvent) => {
     e.preventDefault();
+    if (creando) return;
+    if (pedidos.some(p => p.cliente_id === clienteId) && !window.confirm(
+      "Ya hay pedidos para este cliente en el mes. ¿Registrar un pedido independiente adicional? Si hay varios candidatos, la factura requerirá atribución explícita."
+    )) return;
+    setCreando(true);
     try {
       await enviarJson<PedidoGerencia>("/api/v1/pagos/pedidos", "POST", {
       cliente_id: clienteId,
@@ -363,8 +382,52 @@ function PedidosGerencia({
       alCambiar();
     } catch (error) {
       alMensaje(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCreando(false);
     }
   };
+
+  const accionesPedido = (p: PedidoGerencia) => <>
+                  {!p.responsable_id && <button onClick={() => { setSeleccionado(p.id); modal.current?.close(); }}>Distribuir</button>}{" "}
+                  {p.estado !== "CANCELADO" && <button type="button" onClick={async () => {
+                    const motivo = window.prompt("Motivo de anulación (mínimo 10 caracteres). No se permite anular pedidos ejecutados o con asignaciones.");
+                    if (!motivo || motivo.trim().length < 10) return;
+                    try {
+                      await enviarJson<PedidoGerencia>(`/api/v1/pagos/pedidos/${p.id}/anular`, "POST", { motivo: motivo.trim() });
+                      alMensaje("Pedido anulado con registro de auditoría.");
+                      alCambiar();
+                    } catch (error) {
+                      alMensaje(error instanceof Error ? error.message : String(error));
+                    }
+                  }}>Anular</button>}{" "}
+                  <button type="button" onClick={async () => {
+                    if (!window.confirm(
+                      "¿Eliminar este pedido? Solo se permite si no tiene asignaciones ni ejecución. La acción quedará auditada."
+                    )) return;
+                    try {
+                      await eliminar(`/api/v1/pagos/pedidos/${p.id}`);
+                      alMensaje("Pedido eliminado. Se conserva el registro de auditoría.");
+                      setSeleccionado("");
+                      alCambiar();
+                    } catch (error) {
+                      alMensaje(error instanceof Error ? error.message : String(error));
+                    }
+                  }}>Eliminar</button>{" "}
+                  <button
+                    onClick={async () => {
+                      await enviarJson<PedidoGerencia>(
+                        "/api/v1/pagos/pedidos/" + p.id,
+                        "PATCH",
+                        { estado: p.estado === "ACTIVO" ? "CERRADO" : "ACTIVO" },
+                      );
+                      alCambiar();
+                    }}
+                  >
+                    {p.estado === "ACTIVO" ? "Cerrar" : "Reabrir"}
+                  </button>
+  </>;
+  const suma = (grupo: PedidoGerencia[], campo: "monto_solicitado" | "monto_asignado" | "monto_ejecutado" | "saldo_pendiente" | "exceso") =>
+    grupo.reduce((centimos, p) => centimos + Math.round(Number(p[campo]) * 100), 0) / 100;
 
   return (
     <>
@@ -413,7 +476,7 @@ function PedidosGerencia({
             value={observacion}
             onChange={(e) => setObservacion(e.target.value)}
           />
-          <button type="submit" disabled={responsables.length === 0 || clientes.length === 0 || (!esGerente && gerentes.length === 0)}>Crear pedido</button>
+          <button type="submit" disabled={creando || responsables.length === 0 || clientes.length === 0 || (!esGerente && gerentes.length === 0)}>Crear pedido</button>
         </form>
         <p className="tenue">
           Gerencia asigna un presupuesto bruto al Responsable; el Responsable decide la distribución por Usuario.
@@ -424,85 +487,48 @@ function PedidosGerencia({
       {error && <p className="error">{error}</p>}
 
       <h3>Pedidos del mes</h3>
-      <div className="tabla-responsive">
-        <table>
-          <thead>
-            <tr>
-              <th>Cliente</th>
-              <th>Modalidad</th>
-              <th className="num">Solicitado</th>
-              <th className="num">Asignado</th>
-              <th className="num">Ejecutado</th>
-              <th className="num">Pendiente</th>
-              <th className="num">Exceso</th>
-              <th className="num">Avance</th>
-              <th>Concentración</th>
-              <th>Estado</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {pedidos.map((p) => (
-              <tr key={p.id}>
-                <td>{p.cliente_ruc} · {p.cliente_razon_social}</td>
-                <td>{p.modalidad} / {p.modo_distribucion}</td>
-                <td className="num">{formatearMonto(p.moneda, p.monto_solicitado)}</td>
-                <td className="num">{formatearMonto(p.moneda, p.monto_asignado)}</td>
-                <td className="num">{formatearMonto(p.moneda, p.monto_ejecutado)}</td>
-                <td className="num">{formatearMonto(p.moneda, p.saldo_pendiente)}</td>
-                <td className="num">{formatearMonto(p.moneda, p.exceso)}</td>
-                <td className="num">{p.avance_porcentaje}%</td>
-                <td>
-                  {p.concentracion_maxima_proveedor}%
-                  {p.proveedor_mayor_concentracion && (
-                    <small> · {p.proveedor_mayor_concentracion}</small>
-                  )}
-                </td>
-                <td>{p.estado}</td>
-                <td>
-                  <button onClick={() => setSeleccionado(p.id)}>Detalle</button>{" "}
-                  {p.estado !== "CANCELADO" && <button type="button" onClick={async () => {
-                    const motivo = window.prompt("Motivo de anulación (mínimo 10 caracteres). No se permite anular pedidos ejecutados o con asignaciones.");
-                    if (!motivo || motivo.trim().length < 10) return;
-                    try {
-                      await enviarJson<PedidoGerencia>(`/api/v1/pagos/pedidos/${p.id}/anular`, "POST", { motivo: motivo.trim() });
-                      alMensaje("Pedido anulado con registro de auditoría.");
-                      alCambiar();
-                    } catch (error) {
-                      alMensaje(error instanceof Error ? error.message : String(error));
-                    }
-                  }}>Anular</button>}{" "}
-                  <button type="button" onClick={async () => {
-                    if (!window.confirm(
-                      "¿Eliminar este pedido? Solo se permite si no tiene asignaciones ni ejecución. La acción quedará auditada."
-                    )) return;
-                    try {
-                      await eliminar(`/api/v1/pagos/pedidos/${p.id}`);
-                      alMensaje("Pedido eliminado. Se conserva el registro de auditoría.");
-                      setSeleccionado("");
-                      alCambiar();
-                    } catch (error) {
-                      alMensaje(error instanceof Error ? error.message : String(error));
-                    }
-                  }}>Eliminar</button>{" "}
-                  <button
-                    onClick={async () => {
-                      await enviarJson<PedidoGerencia>(
-                        "/api/v1/pagos/pedidos/" + p.id,
-                        "PATCH",
-                        { estado: p.estado === "ACTIVO" ? "CERRADO" : "ACTIVO" },
-                      );
-                      alCambiar();
-                    }}
-                  >
-                    {p.estado === "ACTIVO" ? "Cerrar" : "Reabrir"}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <div className="tabla-responsive"><table>
+        <thead><tr><th>Cliente</th><th>N.º pedidos</th><th>Modalidad</th><th className="num">Solicitado</th>
+          <th className="num">Asignado</th><th className="num">Ejecutado</th><th className="num">Pendiente</th>
+          <th className="num">Exceso</th><th>Avance</th><th>Concentración</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <tbody>{grupos.map(grupo => {
+          const p = grupo[0];
+          if (!p) return null;
+          const vigentes = grupo.filter(item => item.estado !== "CANCELADO");
+          return <tr key={p.cliente_id}>
+            <td>{p.cliente_ruc} · {p.cliente_razon_social}</td><td>{grupo.length}</td>
+            <td>{grupo.length === 1 ? p.modalidad + " / " + p.modo_distribucion : "Varios"}</td>
+            {(["monto_solicitado", "monto_asignado", "monto_ejecutado", "saldo_pendiente", "exceso"] as const).map(campo =>
+              <td key={campo} className="num">{formatearMonto(p.moneda, suma(vigentes, campo))}</td>)}
+            <td>{suma(vigentes, "monto_solicitado") > 0 ? (100 * suma(vigentes, "monto_ejecutado") / suma(vigentes, "monto_solicitado")).toFixed(2) : "0"}%</td>
+            <td>{grupo.length === 1 ? p.concentracion_maxima_proveedor + "%" : "Ver detalle"}</td>
+            <td>{grupo.length === 1 ? p.estado : `${vigentes.length} no anulados`}</td>
+            <td><button type="button" disabled={grupo.length <= 1} onClick={() => setClienteDetalle(p.cliente_id)}>Detalle</button>{" "}
+              {grupo.length === 1 && accionesPedido(p)}</td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+      <dialog ref={modal} onClose={() => setClienteDetalle("")} aria-label="Detalle de pedidos por cliente"
+        style={{ width: "min(95vw, 1200px)", maxHeight: "85vh", overflow: "auto" }}>
+        {grupoDetalle && <>
+          <h3>{grupoDetalle[0]?.cliente_razon_social} · {grupoDetalle.length} pedidos</h3>
+          <button type="button" onClick={() => modal.current?.close()}>Cerrar detalle</button>
+          <p className="tenue">Los pedidos conservan su identidad y estado. La atribución automática no elige entre pedidos ambiguos.</p>
+          <div className="tabla-responsive"><table>
+            <thead><tr><th>Pedido</th><th>Responsable</th><th>Modalidad</th><th>Solicitado</th><th>Asignado</th>
+              <th>Ejecutado</th><th>Pendiente</th><th>Exceso</th><th>Avance</th><th>Concentración</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody>{grupoDetalle.map((p, i) => <tr key={p.id}>
+              <td>{i + 1} · {p.id.slice(0, 8)}{p.observacion && <small className="bloque">{p.observacion}</small>}</td>
+              <td>{responsables.find(r => r.id === p.responsable_id)?.nombre ?? "—"}</td>
+              <td>{p.modalidad} / {p.modo_distribucion}</td>
+              {(["monto_solicitado", "monto_asignado", "monto_ejecutado", "saldo_pendiente", "exceso"] as const).map(campo =>
+                <td key={campo} className="num">{formatearMonto(p.moneda, p[campo])}</td>)}
+              <td>{p.avance_porcentaje}%</td><td>{p.concentracion_maxima_proveedor}%</td>
+              <td>{p.estado}</td><td>{accionesPedido(p)}</td>
+            </tr>)}</tbody>
+          </table></div>
+        </>}
+      </dialog>
 
       {pedidoSeleccionado && !pedidoSeleccionado.responsable_id && (
         <DetallePedido

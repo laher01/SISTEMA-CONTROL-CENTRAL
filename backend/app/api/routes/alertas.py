@@ -1,9 +1,12 @@
-from typing import Annotated
+import uuid
+from datetime import date
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 
 from app.api.deps import OperativeAuthDep, SessionDep, TenantDep
+from app.api.routes.dashboard import _alcance_dashboard
 from app.enums import RolMiembro, TipoAlerta
 from app.models import Alerta, Expediente, Miembro
 from app.schemas import AlertaOut
@@ -21,6 +24,15 @@ def listar(
     auth: OperativeAuthDep,
     resuelta: bool = False,
     tipo: TipoAlerta | None = None,
+    mes: str | None = None,
+    fecha_desde: date | None = None,
+    fecha_hasta: date | None = None,
+    responsable_id: uuid.UUID | None = None,
+    usuario_id: uuid.UUID | None = None,
+    gestor_id: uuid.UUID | None = None,
+    emisor_id: uuid.UUID | None = None,
+    receptor_id: uuid.UUID | None = None,
+    tipo_empresa: Literal["A", "B"] | None = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[AlertaOut]:
@@ -52,6 +64,21 @@ def listar(
         consulta = consulta.where(Expediente.usuario_id.in_(subordinados))
     elif auth.rol == RolMiembro.GERENTE:
         consulta = consulta.where(alcance_expedientes_gerente(auth))
+    consulta = consulta.where(
+        *_alcance_dashboard(
+            tenant_id,
+            auth,
+            responsable_id,
+            usuario_id,
+            gestor_id,
+            emisor_id,
+            receptor_id,
+            tipo_empresa,
+            fecha_desde,
+            fecha_hasta,
+            mes,
+        )
+    )
     if tipo is not None:
         consulta = consulta.where(Alerta.tipo == tipo)
     alertas = list(
