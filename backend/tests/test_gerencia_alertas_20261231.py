@@ -159,6 +159,14 @@ def test_alertas_periodo_consolidado_y_excepcion(client, session, auth_prueba):
     assert Decimal(client.get("/api/v1/pagos/consolidado", params=params).json()["total"]) == 3180
     params["usuario_id"] = str(auth_prueba.usuario_id)
     assert Decimal(client.get("/api/v1/pagos/consolidado", params=params).json()["total"]) == 1976
+    # Al cambiar el agrupamiento no se pierde la producción de usuarios sin Responsable.
+    sin_responsable = client.get(
+        "/api/v1/pagos/consolidado",
+        params={**params, "usuario_id": str(user2.id), "agrupar": "RESPONSABLE"},
+    )
+    assert sin_responsable.status_code == 200
+    assert Decimal(sin_responsable.json()["total"]) == 1204
+    assert [fila["id"] for fila in sin_responsable.json()["filas"]] == ["sin-responsable"]
     params["usuario_id"] = str(uuid.uuid4())
     assert Decimal(client.get("/api/v1/pagos/consolidado", params=params).json()["total"]) == 0
     assert (

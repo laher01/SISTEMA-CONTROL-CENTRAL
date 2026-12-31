@@ -435,7 +435,7 @@ def consolidado_compras(
     incluye_sin_responsable = auth.rol in (RolMiembro.ADMINISTRADOR, RolMiembro.SECRETARIA) or (
         auth.rol == RolMiembro.GERENTE and auth.codigo == "GRTEGLOBAL"
     )
-    if agrupar == "RESPONSABLE" and incluye_sin_responsable and usuario_id is None:
+    if agrupar == "RESPONSABLE" and incluye_sin_responsable:
         # Facturas sin Usuario o Responsable también forman parte del consolidado,
         # pero no pueden asignarse a un Responsable ni generar comisiones.
         consulta_sin_responsable = (
@@ -458,6 +458,10 @@ def consolidado_compras(
         if auth.rol == RolMiembro.GERENTE:
             consulta_sin_responsable = consulta_sin_responsable.where(
                 alcance_expedientes_gerente(auth)
+            )
+        if usuario_id is not None:
+            consulta_sin_responsable = consulta_sin_responsable.where(
+                Expediente.usuario_id == usuario_id
             )
         sin_responsable = session.execute(consulta_sin_responsable).one()
         if sin_responsable[0]:
