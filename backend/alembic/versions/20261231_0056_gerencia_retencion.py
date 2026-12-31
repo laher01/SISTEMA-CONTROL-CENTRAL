@@ -4,10 +4,10 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0056_ger"
-down_revision = "0055"
-branch_labels = None
-depends_on = None
+revision: str = "0056_ger"
+down_revision: str = "0055"
+branch_labels: tuple[str, ...] | None = None
+depends_on: tuple[str, ...] | None = None
 
 
 def upgrade() -> None:
