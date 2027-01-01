@@ -14,6 +14,7 @@ def test_nexus_llm_timeout_usa_fallback_contextual(
     monkeypatch,
 ) -> None:
     monkeypatch.setattr(settings, "nexus_llm_url", "https://llm.example.test/chat")
+    monkeypatch.setattr(settings, "nexus_llm_permitir_texto", True)
 
     def proveedor_no_disponible(*args, **kwargs):
         raise urllib.error.URLError("timeout simulado")
@@ -26,6 +27,7 @@ def test_nexus_llm_timeout_usa_fallback_contextual(
             "mensaje": "Explícame el contexto operativo de esta pantalla",
             "ruta": "/registros",
             "expediente_id": None,
+            "permitir_ia_externa": True,
         },
     )
 
@@ -45,6 +47,7 @@ def test_nexus_llm_respuesta_sin_texto_usa_fallback(
     monkeypatch,
 ) -> None:
     monkeypatch.setattr(settings, "nexus_llm_url", "https://llm.example.test/chat")
+    monkeypatch.setattr(settings, "nexus_llm_permitir_texto", True)
 
     def proveedor_sin_contenido(*args, **kwargs):
         return {"choices": [{"message": {"content": ""}}]}
@@ -57,6 +60,7 @@ def test_nexus_llm_respuesta_sin_texto_usa_fallback(
             "mensaje": "Explícame el contexto operativo de esta pantalla",
             "ruta": "/empresas",
             "expediente_id": None,
+            "permitir_ia_externa": True,
         },
     )
 

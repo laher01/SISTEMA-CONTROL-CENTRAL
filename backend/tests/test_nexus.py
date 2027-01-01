@@ -116,13 +116,14 @@ def test_nexus_responde_con_contexto_de_pantalla_y_knowledge_base(
     assert "sección empresas" in datos["respuesta"]
 
 
-def test_nexus_motor_conversacional_recibe_contexto_historial_y_conocimiento(
+def test_nexus_motor_conversacional_recibe_historial_servidor_sin_datos_privados(
     client: TestClient,
     settings: Settings,
     monkeypatch,
 ) -> None:
     monkeypatch.setattr(settings, "nexus_llm_url", "https://llm.example.test/chat")
     monkeypatch.setattr(settings, "nexus_llm_model", "nexus-test")
+    monkeypatch.setattr(settings, "nexus_llm_permitir_texto", True)
     capturado: dict[str, object] = {}
 
     def falso_http(
@@ -132,6 +133,7 @@ def test_nexus_motor_conversacional_recibe_contexto_historial_y_conocimiento(
         token: str | None,
         timeout: int,
         payload: dict[str, object] | None = None,
+        sin_redirecciones: bool = False,
     ) -> dict[str, object]:
         capturado["url"] = url
         capturado["payload"] = payload or {}
@@ -139,10 +141,16 @@ def test_nexus_motor_conversacional_recibe_contexto_historial_y_conocimiento(
 
     monkeypatch.setattr(nexus_service, "_http_json", falso_http)
 
+    primero = client.post(
+        "/api/v1/nexus/chat",
+        json={"mensaje": "Cuéntame algo sobre gestión de tareas", "permitir_ia_externa": True},
+    ).json()
     respuesta = client.post(
         "/api/v1/nexus/chat",
         json={
             "mensaje": "¿Y qué significa eso para este mes?",
+            "conversacion_id": primero["conversacion_id"],
+            "permitir_ia_externa": True,
             "ruta": "/pagos",
             "expediente_id": None,
             "historial": [
@@ -163,6 +171,8 @@ def test_nexus_motor_conversacional_recibe_contexto_historial_y_conocimiento(
     mensajes = payload["messages"]
     assert isinstance(mensajes, list)
     textos = [item["content"] for item in mensajes if isinstance(item, dict)]
-    assert any("CONTEXTO AUTORIZADO" in texto for texto in textos)
-    assert any("BASE DE CONOCIMIENTO" in texto for texto in textos)
-    assert any("Explícame los pedidos de Gerencia" in texto for texto in textos)
+    assert not any("DATOS_AUTORIZADOS" in texto for texto in textos)
+    assert not any("BASE DE CONOCIMIENTO" in texto for texto in textos)
+    assert not any("Explícame los pedidos de Gerencia" in texto for texto in textos)
+    assert any("Cuéntame algo sobre gestión de tareas" in texto for texto in textos)
+    assert payload["max_completion_tokens"] == settings.nexus_llm_max_output_tokens

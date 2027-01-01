@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
 
 import { enviarJson, useDatos } from "../api";
+import { claveNexus, guardarConversacion, leerConversacion } from "../nexusConversacion";
 import type { NexusEstado, NexusRespuesta, SesionActual } from "../tipos";
 
 interface Mensaje {
@@ -11,14 +12,25 @@ interface Mensaje {
   internet?: boolean;
   configuracion?: boolean;
   motor?: string;
+  confirmacion?: boolean;
 }
 
 export default function NexusFlotante({ sesion }: { sesion: SesionActual }) {
+  return <SesionNexus key={claveNexus(sesion)} sesion={sesion} />;
+}
+
+function SesionNexus({ sesion }: { sesion: SesionActual }) {
   const location = useLocation();
   const { datos: estado } = useDatos<NexusEstado>("/api/v1/nexus/estado");
   const [abierto, setAbierto] = useState(false);
   const [texto, setTexto] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const clave = claveNexus(sesion);
+  const [conversacionId, setConversacionId] = useState<string | null>(() => {
+    try { return leerConversacion(clave, window.sessionStorage); }
+    catch { return null; }
+  });
+  const [permitirExterna, setPermitirExterna] = useState(false);
   const [mensajes, setMensajes] = useState<Mensaje[]>([
     {
       autor: "nexus",
@@ -35,20 +47,24 @@ export default function NexusFlotante({ sesion }: { sesion: SesionActual }) {
   const consultar = async (mensaje: string) => {
     const limpio = mensaje.trim();
     if (!limpio || ocupado) return;
-    setMensajes((actual) => [...actual, { autor: "usuario", texto: limpio }]);
+    const reiniciar = limpio === "Nueva conversación";
+    setMensajes((actual) => [
+      ...(reiniciar ? [] : actual), { autor: "usuario", texto: limpio },
+    ]);
     setTexto("");
     setOcupado(true);
     try {
-      const historial = mensajes.slice(-10).map((item) => ({
-        autor: item.autor === "usuario" ? "usuario" : "nexus",
-        texto: item.texto,
-      }));
       const respuesta = await enviarJson<NexusRespuesta>("/api/v1/nexus/chat", "POST", {
         mensaje: limpio,
         ruta: location.pathname + location.search,
         expediente_id: expedienteId,
-        historial,
+        conversacion_id: conversacionId,
+        permitir_ia_externa: permitirExterna && !!estado?.motor_conversacional && !reiniciar,
       });
+      setConversacionId(respuesta.conversacion_id ?? null);
+      try { guardarConversacion(clave, respuesta.conversacion_id ?? null, window.sessionStorage); }
+      catch { /* Puede no estar disponible el storage del navegador. */ }
+      if (reiniciar) setPermitirExterna(false);
       setMensajes((actual) => [
         ...actual,
         {
@@ -58,6 +74,7 @@ export default function NexusFlotante({ sesion }: { sesion: SesionActual }) {
           internet: respuesta.internet_usado,
           configuracion: respuesta.requiere_configuracion_externa,
           motor: respuesta.motor,
+          confirmacion: respuesta.datos.confirmacion_pendiente === true,
         },
       ]);
     } catch (error) {
@@ -158,7 +175,7 @@ export default function NexusFlotante({ sesion }: { sesion: SesionActual }) {
               RUC externo: {estado?.consulta_ruc_externa ? "activo" : "pendiente"}
             </span>
             <span>
-              Conversacional: {estado?.motor_conversacional ? "activo" : "contextual"}
+              Conversacional: {estado?.motor_conversacional ? "IA disponible" : "local"}
             </span>
             <span>
               Knowledge Base: {estado?.knowledge_base ? "activa" : "pendiente"}
@@ -168,6 +185,18 @@ export default function NexusFlotante({ sesion }: { sesion: SesionActual }) {
             </span>
           </div>
 
+          <div className="nexus-contexto">
+            <button type="button" disabled={ocupado}
+              onClick={() => void consultar("Nueva conversación")}>Nueva conversación</button>
+            {estado?.motor_conversacional && (
+              <label>
+                <input type="checkbox" checked={permitirExterna} disabled={ocupado}
+                  onChange={(e) => setPermitirExterna(e.target.checked)} />
+                Permitir IA externa para este diálogo (el texto se enviará al proveedor y
+                se recordará temporalmente; no incluyas datos sensibles).
+              </label>
+            )}
+          </div>
           <div className="nexus-contexto">
             Contexto: <strong>{expedienteId ? "Expediente actual" : location.pathname}</strong>
           </div>
@@ -180,6 +209,12 @@ export default function NexusFlotante({ sesion }: { sesion: SesionActual }) {
               >
                 <p>{mensaje.texto}</p>
                 {mensaje.motor && <small>Motor: {mensaje.motor}</small>}
+                {mensaje.confirmacion && indice === mensajes.length - 1 && !ocupado && (
+                  <div>
+                    <button type="button" onClick={() => void consultar("Confirmo")}>Confirmar revisión</button>
+                    <button type="button" onClick={() => void consultar("Cancelar")}>Cancelar</button>
+                  </div>
+                )}
                 {mensaje.internet && <small>Consulta externa utilizada</small>}
                 {mensaje.configuracion && (
                   <small>
