@@ -52,6 +52,7 @@ from app.schemas import (
     GuiaNoAplicaIn,
     ImpresionExpedientesIn,
     Recalculo,
+    RetencionExcepcionIn,
 )
 from app.security import cuenta_administradora_responsable
 from app.services import auditoria, validacion_cpe
@@ -1665,6 +1666,88 @@ def confirmar_guia_no_aplica(
     base = base.model_copy(
         update={"documentos_count": sum(1 for d in expediente.documentos if d.deleted_at is None)}
     )
+    return ExpedienteDetalle(
+        **base.model_dump(),
+        documentos=[d for d in expediente.documentos if d.deleted_at is None],
+        alertas=expediente.alertas,
+        faltantes=documentos_faltantes(expediente, settings),
+        fecha_limite=fecha_limite(expediente.fecha_emision, settings.dia_limite_expediente),
+    )
+
+
+@router.patch("/{expediente_id}/retencion-excepcion", response_model=ExpedienteDetalle)
+def gestionar_excepcion_retencion(
+    session: SessionDep,
+    settings: SettingsDep,
+    hoy: HoyDep,
+    tenant_id: TenantDep,
+    auth: OperativeAuthDep,
+    expediente_id: uuid.UUID,
+    datos: RetencionExcepcionIn,
+) -> ExpedienteDetalle:
+    expediente = session.scalar(
+        select(Expediente)
+        .where(
+            Expediente.id == expediente_id,
+            Expediente.tenant_id == tenant_id,
+            Expediente.deleted_at.is_(None),
+        )
+        .with_for_update()
+    )
+    if expediente is None or expediente.tipo_comprobante != "FACT":
+        raise no_encontrado("Expediente")
+    if not _visible_para_auth(expediente, auth, session):
+        raise no_encontrado("Expediente")
+    if auth.rol not in {
+        RolMiembro.ADMINISTRADOR,
+        RolMiembro.GERENTE,
+        RolMiembro.RESPONSABLE,
+        RolMiembro.USUARIO,
+        "GESTOR",
+    }:
+        raise HTTPException(403, "No puedes actualizar este expediente")
+    anterior = expediente.retencion_excepcion_motivo
+    confirmada_anterior = expediente.retencion_no_aplica_confirmada
+    if datos.accion == "SOLICITAR":
+        if not expediente.receptor.agente_retencion:
+            raise HTTPException(422, "El receptor no figura como agente de retención")
+        sustento = (datos.sustento or "").strip()
+        if not datos.causal or len(sustento) < 20:
+            raise HTTPException(422, "Indique causal legal y sustento de al menos 20 caracteres")
+        if confirmada_anterior and auth.rol != RolMiembro.ADMINISTRADOR:
+            raise HTTPException(403, "La excepción aprobada requiere revisión administrativa")
+        expediente.retencion_excepcion_motivo = f"{datos.causal}: {sustento}"
+        expediente.retencion_no_aplica_confirmada = False
+    elif datos.accion == "CONFIRMAR":
+        if auth.rol != RolMiembro.ADMINISTRADOR:
+            raise HTTPException(403, "Solo Administración puede confirmar la excepción")
+        if not anterior:
+            raise HTTPException(422, "Primero registre el sustento de la excepción")
+        expediente.retencion_no_aplica_confirmada = True
+    else:
+        if confirmada_anterior and auth.rol != RolMiembro.ADMINISTRADOR:
+            raise HTTPException(403, "Solo Administración puede retirar una excepción aprobada")
+        expediente.retencion_excepcion_motivo = None
+        expediente.retencion_no_aplica_confirmada = False
+    actualizar_expediente(session, expediente, hoy, settings)
+    auditoria.registrar(
+        session,
+        tenant_id,
+        "EXPEDIENTE_RETENCION_EXCEPCION",
+        "expediente",
+        expediente.id,
+        {
+            "actor": auth.codigo,
+            "accion": datos.accion,
+            "motivo_anterior": anterior,
+            "motivo": expediente.retencion_excepcion_motivo,
+            "confirmada_anterior": confirmada_anterior,
+            "confirmada": expediente.retencion_no_aplica_confirmada,
+        },
+    )
+    session.commit()
+    session.refresh(expediente)
+    base = ExpedienteOut.model_validate(expediente)
     return ExpedienteDetalle(
         **base.model_dump(),
         documentos=[d for d in expediente.documentos if d.deleted_at is None],

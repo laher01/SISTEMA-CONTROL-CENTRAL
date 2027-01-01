@@ -99,7 +99,7 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
   const [movimientos, setMovimientos] = useState<Record<string, Array<{ id: string; fecha: string; monto: string; referencia: string }>>>({});
   const [fechaPago, setFechaPago] = useState(() => new Date().toLocaleDateString("en-CA"));
   const { datos, error, cargando, recargar } = useDatos<Resumen>(
-    rangoValido ? conParametros("/api/v1/pagos-responsables/resumen", { desde, hasta, moneda }) : null,
+    (sesion.rol !== "GERENTE" || responsableSeleccionado) && rangoValido ? conParametros("/api/v1/pagos-responsables/resumen", { desde, hasta, moneda }) : null,
   );
   const esGerente = sesion.rol === "GERENTE";
   const vistaResumida = (sesion.rol === "ADMINISTRADOR" || esGerente) && Boolean(responsableSeleccionado);
@@ -108,11 +108,11 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
       desde, hasta, moneda, responsable_id: responsableSeleccionado,
     })
     : null);
-  const pagos = useDatos<Pago[]>(conParametros("/api/v1/pagos-responsables", { moneda_historial: moneda }));
+  const pagos = useDatos<Pago[]>(sesion.rol !== "GERENTE" || responsableSeleccionado ? conParametros("/api/v1/pagos-responsables", { moneda_historial: moneda }) : null);
   const solicitudesCobro = useDatos<Array<{
     id: string; responsable_id: string; gerente_id: string; desde: string; hasta: string;
     moneda: string; produccion: string; comision: string; estado: string; observacion: string;
-  }>>("/api/v1/pagos-responsables/solicitudes-cobro");
+  }>>(sesion.rol !== "GERENTE" || responsableSeleccionado ? "/api/v1/pagos-responsables/solicitudes-cobro" : null);
   const solicitudesDelPeriodo = (solicitudesCobro.datos ?? []).filter(s =>
     s.estado === "SOLICITADA" && s.moneda === moneda &&
     s.desde >= desde && s.hasta <= hasta &&
@@ -319,10 +319,14 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
           onChange={e => {
             setResponsableSeleccionado(e.target.value);
             setGerenteSeleccionado("");
+            setPagoSeleccionado("");
+            setAccionPago("");
+            setEditando("");
+            setHistorial("");
             setDesglose("CLIENTES");
             setVerDetalle(false);
           }}>
-          <option value="">Todos los Responsables</option>
+          <option value="">{esGerente ? "Seleccione un Responsable" : "Todos los Responsables"}</option>
           {(responsablesActivos ?? []).map(r => <option key={r.id} value={r.id}>
             {r.codigo} · {r.nombre}
           </option>)}
@@ -333,7 +337,8 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
     {periodo.cargando && rango === null && <p>Cargando mes activo…</p>}
     {periodo.error && <p role="alert">{periodo.error} <button type="button" onClick={periodo.recargar}>Reintentar</button></p>}
     {!periodo.cargando && !rangoValido && <p role="alert">Elige un rango de fechas válido.</p>}
-    {rangoValido && <>
+    {esGerente && !responsableSeleccionado && <p className="tenue">Seleccione un Responsable para consultar sus pagos y producción.</p>}
+    {rangoValido && (!esGerente || responsableSeleccionado) && <>
     <section className="panel-configuracion" aria-label="Seguimiento de liquidaciones">
       <h5>Periodos pendientes de pago</h5>
       {pagos.cargando ? <p>Cargando liquidaciones…</p> : pagos.error
@@ -364,11 +369,11 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
     {datos && !error && !cargando && <div className="pagos-tarjetas-periodo">
       <div className="tarjeta">
         <span>Producción total</span>
-        <strong>{formatearMonto(moneda, datos.total_produccion)}</strong>
+        <strong>{formatearMonto(moneda, responsableSeleccionado ? produccionResponsable : datos.total_produccion)}</strong>
       </div>
       <div className="tarjeta pagos-tarjeta-destacada">
         <span>Total a pagar por comisiones</span>
-        <strong>{formatearMonto(moneda, datos.total_comisiones)}</strong>
+        <strong>{formatearMonto(moneda, responsableSeleccionado ? comisionResponsable : datos.total_comisiones)}</strong>
       </div>
       {responsableSeleccionado && <>
         <div className="tarjeta">
@@ -501,7 +506,7 @@ export default function ComisionesResponsables({ sesion }: { sesion: SesionActua
     {vistaResumida && totalDetalle > FILAS_RESUMIDAS && <button type="button" onClick={() => setVerDetalle(!verDetalle)}>
       {verDetalle ? "Ver resumen" : `Ver las ${totalDetalle} filas`}
     </button>}
-    {datos && !error && !cargando && puedeProgramar && responsables.map(([id, nombre]) => {
+    {datos && !error && !cargando && puedeProgramar && responsables.filter(([id]) => !responsableSeleccionado || id === responsableSeleccionado).map(([id, nombre]) => {
       const f = filas.filter((fila) => fila.responsable_id === id);
       const produccion = f.reduce((total, fila) => total + Number(fila.produccion), 0);
       const comision = f.reduce((total, fila) => total + Number(fila.comision), 0);

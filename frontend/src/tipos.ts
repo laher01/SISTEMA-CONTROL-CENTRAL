@@ -149,6 +149,8 @@ export interface Expediente {
   importe_total: string;
   requiere_guia: boolean;
   guia_no_aplica_confirmada: boolean;
+  retencion_excepcion_motivo?: string | null;
+  retencion_no_aplica_confirmada?: boolean;
   documentos_count: number;
   comprobantes_pago: ComprobantePagoExpediente[];
   gestor_id: string | null;

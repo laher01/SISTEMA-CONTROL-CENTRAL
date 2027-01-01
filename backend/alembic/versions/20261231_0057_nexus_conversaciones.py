@@ -5,10 +5,10 @@ from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
-revision: str = "0056"
-down_revision: str = "0055"
-branch_labels = None
-depends_on = None
+revision: str = "0057_nexus"
+down_revision: str = "0056_ger"
+branch_labels: tuple[str, ...] | None = None
+depends_on: tuple[str, ...] | None = None
 
 
 def upgrade() -> None:

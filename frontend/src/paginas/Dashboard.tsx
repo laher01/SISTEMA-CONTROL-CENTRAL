@@ -296,7 +296,7 @@ function DashboardPeriodo({ sesion, mesInicial }: { sesion: SesionActual; mesIni
                     {TIPOS_ALERTA.map((tipo) => (
                       <tr key={tipo}>
                         <td>
-                          <Link to={`/alertas?tipo=${tipo}`}>{ETIQUETA_ALERTA[tipo]}</Link>
+                          <Link to={`/alertas?tipo=${tipo}&${filtros}`}>{ETIQUETA_ALERTA[tipo]}</Link>
                         </td>
                         <td className="num">{datos.alertas_abiertas[tipo]}</td>
                       </tr>

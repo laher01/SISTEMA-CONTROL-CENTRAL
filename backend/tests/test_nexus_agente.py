@@ -182,23 +182,42 @@ def test_no_ejecutar_mutaciones_aunque_proveedor_habilitado(client, settings, mo
     assert hablar(client, "Sí", r["conversacion_id"])["accion"] == "ACLARAR"
 
 
-def test_migracion_0056_reversible():
+def test_migracion_0057_nexus_reversible():
     import importlib.util
     from pathlib import Path
 
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
+    from alembic.script import ScriptDirectory
     from sqlalchemy import create_engine, inspect, text
+
+    directorio = Path(__file__).resolve().parents[1] / "alembic"
+    scripts = ScriptDirectory(str(directorio))
+    assert scripts.get_heads() == ["0057_nexus"]
+    assert scripts.get_revision("0057_nexus").down_revision == "0056_ger"
+    assert scripts.get_revision("0056_ger").down_revision == "0055"
 
     motor = create_engine("sqlite://")
     with motor.begin() as conn:
         conn.execute(text("CREATE TABLE tenants (id CHAR(32) PRIMARY KEY)"))
         conn.execute(text("CREATE TABLE cuentas_acceso (id CHAR(32) PRIMARY KEY)"))
         conn.execute(text("INSERT INTO tenants VALUES ('tenant-protegido')"))
-        archivo = Path(__file__).resolve().parents[1] / (
-            "alembic/versions/20261229_0056_conversaciones_nexus.py"
+        # Representa datos válidos tras 0056_ger, que no deben revertirse
+        # al desinstalar únicamente la revisión de memoria NEXUS.
+        conn.execute(text("CREATE TABLE pedidos_gerencia (id INTEGER, cliente_id INTEGER)"))
+        conn.execute(text("INSERT INTO pedidos_gerencia VALUES (1, 10), (2, 10)"))
+        conn.execute(
+            text(
+                "CREATE TABLE expedientes (id INTEGER, "
+                "retencion_excepcion_motivo VARCHAR(500), "
+                "retencion_no_aplica_confirmada BOOLEAN)"
+            )
         )
-        spec = importlib.util.spec_from_file_location("revision_0056", archivo)
+        conn.execute(text("INSERT INTO expedientes VALUES (1, 'revision aprobada', true)"))
+        archivo = Path(__file__).resolve().parents[1] / (
+            "alembic/versions/20261231_0057_nexus_conversaciones.py"
+        )
+        spec = importlib.util.spec_from_file_location("revision_0057_nexus", archivo)
         assert spec is not None and spec.loader is not None
         migracion = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(migracion)
@@ -208,6 +227,17 @@ def test_migracion_0056_reversible():
             migracion.downgrade()
         assert "conversaciones_nexus" not in inspect(conn).get_table_names()
         assert conn.execute(text("SELECT id FROM tenants")).scalar_one() == "tenant-protegido"
+        assert conn.execute(text("SELECT COUNT(*) FROM pedidos_gerencia")).scalar_one() == 2
+        assert (
+            conn.execute(text("SELECT retencion_excepcion_motivo FROM expedientes")).scalar_one()
+            == "revision aprobada"
+        )
+        assert (
+            conn.execute(
+                text("SELECT retencion_no_aplica_confirmada FROM expedientes")
+            ).scalar_one()
+            == 1
+        )
 
 
 @pytest.mark.parametrize(

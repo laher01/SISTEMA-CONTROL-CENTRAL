@@ -29,7 +29,7 @@
 2. Reutilizar especialistas determinísticos y separar preguntas no reconocidas:
    solicitar aclaración en vez de mostrar montos o fuentes irrelevantes.
 3. Memoria autenticada en tabla independiente `conversaciones_nexus`
-   (migración aditiva 0056, reversible). UUID generado por el servidor,
+   (migración aditiva 0057_nexus, posterior a 0056_ger, reversible). UUID generado por el servidor,
    tenant + cuenta + rol + miembro/usuario/gestor efectivos. Se conserva tema,
    referencia del último expediente autorizado, y propuesta pendiente.
    Se revalida el expediente y el ámbito al ejecutar. El frontend guarda
@@ -112,7 +112,7 @@ No almacenar facturas ni enviar datos privados a servicios gratuitos.
 Pruebas de regresión: diálogo sin dashboard, memoria y reinicio, expiración,
 aislamiento por tenant/cuenta/rol, confirmaciones fabricadas y repetidas,
 propuestas de herramientas inválidas, privacidad y fallo del proveedor,
-perfiles documentales existentes, migración 0056 reversible en SQLite,
+perfiles documentales existentes, migración 0057_nexus reversible en SQLite,
 compilación/lint y pruebas frontend. CI PostgreSQL y circuito completo
 de despliegue deben acreditarse con evidencias separadas.
 
@@ -177,3 +177,15 @@ deben verificarse por separado antes de usar una clave real. No se envían datos
 tributarios al proveedor durante el piloto. La configuración inicial es por
 entorno del administrador de plataforma, todavía no un editor de credenciales
 desde la interfaz ni un selector libre de proveedor por tenant.
+
+
+## Reconciliación con PR #549 (31/12/2026)
+
+- Base actual: main `2a8aa13cfcca1006bd43bf02e557a5de9f0e2600`.
+- Secuencia: `0055 → 0056_ger → 0057_nexus`. La revisión original 0056
+  del borrador nunca fue desplegada. Se sustituye por 0057_nexus sin editar
+  revisiones históricas ni el contenido de 0056_ger.
+- Se conservan los cambios en modelos, esquemas, tipos y coordinación de ambos
+  PR. La reversión de NEXUS no revierte pedidos ni excepciones de retención.
+- CI previa 9/9 corresponde al SHA anterior; exigir CI nueva sobre el SHA
+  reconciliado. Sin fusión a main, despliegue ni activación de proveedor real.
